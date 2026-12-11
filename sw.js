@@ -7,7 +7,7 @@ const HASH=Object.freeze({
   "./assets/lanna-device-sync.mjs": "e334acdab9462f5ad6d81d810de46e7e01295d478d3bb90596ccb8e006ecf305",
   "./assets/lanna-onesignal-id.js": "c969ca63165ed5af9748916d5c26b5a058e231512ae2a2b493c2e9be75b2907c",
   "./assets/lanna-spending-map.css": "e129f56975b46f6ca3ded829cc35fae20941b24eddb31dce655fcb0b7ec3e4b9",
-  "./assets/lanna-spending-map.js": "691e8bd858bbce8dc0137e0b21490f6ac564cf04cab8f0a13d7f96acb7363d67",
+  "./assets/lanna-spending-map.js": "68c31e28c480159347d3b9312cf97e16f0312a9d07a9e3a94ab8869e27158717",
   "./assets/lanna-sync-review.mjs": "1127b626e866910d685163219fc4f784f6428f117cd52a97dc25dfe30aa6d7a7",
   "./assets/lanna-web-pin-core.mjs": "d9c469345730cb40be364708c23254488b4c45b5262069b9cb0f5134a65e18c7",
   "./assets/lanna-web-pin.css": "68b0ee6551eb383eb5cf00b9046dadd40a8306fae3e158b95eedeaa4d742eeea",
@@ -21,8 +21,9 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "654f21e95101f4f8613ca5d4cdc7a06f7176fef80d33b92ca948b07f72e08a25",
+  "./index.html": "53c033127bb535762f4e9641578a5653a5361c64546082c482ad1fd3dfd3ce8d",
   "./lanna-intro.mp4": "5814e0164ed7cf21575e1673ebbef3438186ca4f5aa0e33aa281ef09cd8a897f",
+  "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
   "./manifest.webmanifest": "bfd8ebe8a30f328dcd00a2db72c1f9e4e64f2d6d67c13fdd9f7ff6f625353e1d",
   "./push/app-test-isolato/prova/sw.js": "ad3abe3af3339628b466c0fa8f2eeee7f70d724ec1fc34513f30463cc7613e37",
   "./push/app-test-isolato/sw.js": "40a06e442e90d573df42a7873909f93790d79968393b9e14b75c0a69809bdd85",
@@ -58,7 +59,7 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="18c5c883a704";
+const VERSION="982bafb3b13c";
 // LANNA_RELEASE_NOTES {"version":"1.1.3T","it":["Mappa delle spese con luoghi salvati sul dispositivo.","Prova notifiche: il percorso alternativo parte solo in caso di conflitto."],"en":["Spending map with locations kept on this device.","Notification test: the fallback only runs when a conflict is detected."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
