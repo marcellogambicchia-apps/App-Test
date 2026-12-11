@@ -1,0 +1,99 @@
+#lannaWifiLab[hidden]{display:none!important}
+#lannaWifiLab .lwl-controls{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0}
+#lannaWifiLab button,#lannaDeviceSync .lds-invite{padding:.45rem .8rem;border-radius:999px;max-width:100%;white-space:normal}
+#lwl-status{min-height:1.6em}
+#view-impostazioni .wp-budget-group>#lannaWifiLab:not(.settings-hidden-c)>summary{display:flex!important;align-items:center;justify-content:space-between}
+#lannaWifiLab [hidden]{display:none!important}
+#lannaWifiLab .lwl-qr-pages{margin:12px auto;text-align:center}
+#lannaWifiLab .lwl-qr-pages [role=img]{width:min(100%,290px);margin:0 auto 8px;padding:4px;background:#fff;border-radius:8px}
+#lannaWifiLab .lwl-qr-pages svg{display:block;width:100%;height:auto}
+#lannaWifiLab .lwl-qr-pages figcaption{font-size:.875rem}
+#lannaWifiLab .lwl-camera{margin:10px 0}
+#lannaWifiLab .lwl-camera video{display:block;width:min(100%,360px);aspect-ratio:4/3;object-fit:contain;background:#111;border-radius:12px;margin-bottom:8px}
+
+#view-impostazioni .lwl-section-card>#lannaWifiLab:not(.settings-hidden-c)>summary{display:none!important}
+.lwl-section-card #lannaWifiLab>.wp-budget-content{display:block;padding:14px 14px 12px}
+
+.lwl-section-card #lwl-status{margin:8px 0 0}.lwl-section-card #lwl-status[role=status]{font-weight:600}
+
+#lannaWifiLab .lwl-account-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:0 0 12px}
+#lannaWifiLab .lwl-account-form label,#lannaWifiLab .lwl-account-form p{grid-column:1/-1}
+#lannaWifiLab .lwl-account-form .form-input,#lannaWifiLab .lwl-account-form p{margin:0}
+#lannaWifiLab .lwl-account-form p:empty{display:none}
+.lwl-movement-card{margin-bottom:10px}
+.lwl-movement-card .lwl-movement-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px}
+.lwl-movement-card .lwl-movement-row>div{min-width:0;overflow-wrap:anywhere}
+.lwl-movement-card .lwl-movement-row .row-sub{margin-top:4px}
+.lwl-movement-card .mini-btn{border-radius:999px;flex-shrink:0}
+
+.lwl-flow{padding:10px 14px}
+#lannaWifiLab .lwl-flow{padding:6px 0 0}
+.lwl-movement-card [hidden],#lannaWifiLab [hidden]{display:none!important}
+.lwl-flow ul{margin:8px 0;padding-inline-start:20px;overflow-wrap:anywhere}
+.lwl-flow button{max-width:100%;margin:4px 8px 3px 0}
+.lwl-flow details{margin-top:4px}
+.lwl-import-preview{padding:10px 12px;border:1px solid var(--border);border-radius:16px;margin:6px 0}
+.lwl-import-preview strong{display:block;margin-bottom:6px}
+
+#lannaWifiLab .mini-btn,.lwl-movement-card .mini-btn,#lannaDeviceSync .lds-invite{min-height:40px}
+
+body[data-web-shared-list] .lwl-movement-card .lwl-flow details{display:none!important}
+body[data-web-shared-list] :is(#view-entrate,#view-spese)>:is(.section-header,#incomeRecurringList,#recurringList,.row-sub){display:none!important}
+body[data-web-shared-list] :is(#incomeList,#speseList) button[hidden]{display:none!important}
+
+body[data-web-shared-list] .bank-category-actions-c{display:none!important}
+
+.lwl-movement-card[hidden]{display:none!important}
+#lannaWifiLab .lwl-delete-account{margin-top:16px;padding-top:12px;border-top:1px solid var(--border)}
+#lannaWifiLab .lwl-delete-account .lwl-destructive{min-height:40px;background:#b9232b;color:#fff;border-color:#b9232b}
+#lannaWifiLab .lwl-delete-account button+button{margin-inline-start:.5rem}
+#lannaWifiLab .lwl-delete-account p:empty{display:none}
+
+.bank-summary-c .lwl-inline-status{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;text-align:right;gap:2px;min-width:0;padding:5px 3px}
+body:not([data-view="movimenti"][data-web-shared-list]) .bank-summary-c .lwl-inline-status,
+.bank-summary-c .lwl-inline-status[hidden]{display:none!important}
+.bank-summary-c .lwl-inline-status[data-connected]{color:#21763a}
+body.dark .bank-summary-c .lwl-inline-status[data-connected]{color:#75d88d}
+.bank-summary-c .lwl-inline-status time{font:inherit;white-space:nowrap}
+
+#lannaWifiLab .lwl-share-balance{display:flex;align-items:center;gap:7px;margin:6px 0}
+
+#lannaWifiLab .lwl-bank-pick{border:1px solid var(--border,rgba(128,128,128,.35));border-radius:14px;padding:8px 12px 4px;margin:6px 0;min-inline-size:0}
+#lannaWifiLab .lwl-bank-pick[hidden]{display:none}
+#lannaWifiLab .lwl-bank-pick legend{padding:0 6px;font-weight:600}
+#lannaWifiLab .lwl-bank-choices label{display:flex;align-items:center;gap:8px;min-height:44px;overflow-wrap:anywhere}
+#lannaWifiLab .lwl-bank-choices input{flex:none}
+
+/* Device Sync shares the capsule language of the neighboring shared-account panel. */
+#lannaDeviceSync.lds-panel {
+  display:grid;justify-items:center;gap:12px;padding:20px 16px 18px;
+  min-width:0;text-align:center;overflow-wrap:anywhere;
+}
+#lannaDeviceSync [hidden]{display:none!important}
+#lannaDeviceSync .lds-title{margin:0;font-size:1.125rem;line-height:1.25}
+#lannaDeviceSync > .row-sub{margin:0;max-width:38ch;line-height:1.45}
+#lannaDeviceSync .lds-status {
+  margin:0;max-width:100%;padding:7px 12px;border-radius:16px;background:var(--pill-bg);
+  color:var(--text);font-size:.875rem;line-height:1.35;font-weight:600;
+}
+#lannaDeviceSync .lds-status[data-lds-online]{background:#e2f5e9;color:#135931}
+body.dark #lannaDeviceSync .lds-status[data-lds-online]{background:#173e2a;color:#c1f3ce}
+#lannaDeviceSync .lds-actions{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:10px;width:min(100%,360px)}
+#lannaDeviceSync .mini-btn{
+  box-sizing:border-box;margin:0;width:100%;min-height:52px;padding:12px 16px;border:1px solid var(--border);
+  border-radius:999px;background:var(--card);color:var(--blue);
+  font-family:inherit;font-weight:650;font-size:1rem;line-height:1.25;text-align:center;white-space:normal;
+}
+#lannaDeviceSync .mini-btn[data-lds-primary]{background:#0756ac;border-color:#0756ac;color:#fff}
+#lannaDeviceSync .mini-btn:disabled{opacity:.55;cursor:default}
+#lannaDeviceSync .lds-manual{
+  display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--border);
+  border-radius:18px;background:var(--pill-bg);font-size:.9375rem;text-align:start;
+}
+#lannaDeviceSync .lds-code-toggle[aria-expanded=true]{background:var(--pill-bg);border-color:var(--blue)}
+#lannaDeviceSync .lds-manual textarea{max-width:100%;resize:vertical;font-size:16px}
+#lannaDeviceSync .lds-feedback{margin:0;max-width:38ch;line-height:1.4;font-size:.875rem}
+#lannaDeviceSync .lds-feedback:empty{display:none}
+#lannaDeviceSync .mini-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+#lannaDeviceSync .lds-development{margin:0;padding:6px 12px;border-radius:999px;background:var(--pill-bg);color:var(--text);font-size:.875rem;line-height:1.35;font-weight:650}
