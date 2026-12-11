@@ -1,8 +1,11 @@
-/* Location module for App Test only. No fetch, external tiles, geocoding or background location. */
+/* Location module for App Test only. No requests from the map, external tiles or background location. Optional public map search opens only from an explicit tap. */
 (() => {
   'use strict';
   const cities = [
-    ['Acerra',40.943,14.373],['Bari',41.126,16.869],['Bologna',44.494,11.343],
+    ['Acerra',40.943,14.373],
+    // Approximate town points: GeoNames 6543280 and 6538767 (CC BY 4.0), rounded.
+    ['Castello di Cisterna',40.915,14.406],["Pomigliano d'Arco",40.908,14.386],
+    ['Bari',41.126,16.869],['Bologna',44.494,11.343],
     ['Cagliari',39.223,9.122],['Catania',37.502,15.087],['Firenze',43.770,11.255],
     ['Genova',44.407,8.933],['Milano',45.464,9.190],['Napoli',40.852,14.268],
     ['Palermo',38.116,13.362],['Roma',41.903,12.496],['Torino',45.070,7.687],['Venezia',45.438,12.329]
@@ -30,10 +33,38 @@
   }
   function today(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
   const online=d=>/\b(online|amazon|paypal|e commerce|ebay|aliexpress|temu|shein|bonifico|addebito|abbonamento|shopify|web|digitale)\b/.test(norm(d));
+  const bankCities=new Map(cities.map(([n,lat,lng])=>[norm(n),{source:'city',name:n,lat,lng}]));
+  const cityKeys=[...bankCities.keys()].sort((a,b)=>b.length-a.length);
+  const localProvince=new Map([['acerra','na'],['napoli','na'],['castello di cisterna','na'],['pomigliano d arco','na']]);
+  function cityFromDescription(desc){
+    if(online(desc))return null;
+    const left=String(desc??'').split(/[—–]|\s-\s/,1)[0].trim();
+    const province=/\(([a-z]{2})\)\s*$/i.exec(left)?.[1]?.toLowerCase();
+    const country=/\s+it(?:a)?\s*$/i.test(left);
+    if(!province&&!country)return null;
+    const unmarked=norm(left.replace(country?/\s+it(?:a)?\s*$/i:/\([a-z]{2}\)\s*$/i,''));
+    // Known abbreviation with a trailing country code; no fuzzy guess or street-level match.
+    const normalized=country?unmarked.replace(/\bcastello di c$/,'castello di cisterna'):unmarked;
+    const tokenized=' '+normalized+' ';
+    const found=cityKeys.filter(k=>tokenized.includes(' '+k+' '));
+    if(found.length!==1||!normalized.endsWith(' '+found[0]))return null;
+    if(province&&localProvince.get(found[0])!==province)return null;
+    return bankCities.get(found[0]);
+  }
+  function placeSearch(merchant,city=''){
+    const name=String(merchant).trim(),town=String(city).trim();
+    const valid=s=>s.length>=2&&s.length<=75&&/^[\p{L}\p{M}][\p{L}\p{M} .’'&-]*$/u.test(s)&&
+      !/\b(?:iban|xxxx|carta|pos|chip|bonifico|unired|contabilizzato|importo|pagamento|addebito)\b/.test(norm(s));
+    if(!valid(name)||(town&&!valid(town)))return null;
+    const u=new URL('https://www.google.com/maps/search/');
+    u.searchParams.set('api','1');u.searchParams.set('query',[name,town].filter(Boolean).join(', '));
+    return u.href;
+  }
   function suggestion(desc,archive,skip){
     const text=norm(desc);
     if(/^(?:spesa|acquisto|pagamento)(?: (?:spesa|acquisto|pagamento|negozio|supermercato|alimentare|casa|varie|generico|pos|carta|contanti))*$/.test(text))return null;
-    if(text.length<7||!text.includes(' ')||online(desc)||!Array.isArray(archive))return null;
+    if(text.length<7||!text.includes(' ')||online(desc))return null;
+    if(!Array.isArray(archive))return cityFromDescription(desc);
     // Confirm only a location stemming from an explicitly saved place; never learn from a prior suggestion.
     const options=new Map();
     for(const row of archive){
@@ -42,10 +73,10 @@
       if(!place||!['gps','coordinates','city'].includes(place.source))continue;
       // Do not infer the same branch if the description has multiple local points.
       options.set(place.lat+':'+place.lng,place);
-      if(options.size>1)return null;
+      if(options.size>1)return cityFromDescription(desc);
     }
     const p=options.values().next().value;
-    return p?{source:'archive',name:p.name,lat:p.lat,lng:p.lng,...(p.source==='city'?{approximate:true}:{})}:null;
+    return p?{source:'archive',name:p.name,lat:p.lat,lng:p.lng,...(p.source==='city'?{approximate:true}:{})}:cityFromDescription(desc);
   }
   function make(tag,content,cl){const n=document.createElement(tag);if(content)n.textContent=content;if(cl)n.className=cl;return n;}
   function button(text,run,cl='mini-btn'){const b=make('button',text,cl);b.type='button';b.addEventListener('click',run);return b;}
@@ -104,13 +135,25 @@
       setStatus(t('Luogo rimosso dalla bozza. Conferma per salvare.','Place removed from the draft. Confirm to save.'));draw();
     });
     quick.append(locate,remove);
-    controls.append(quick,note,precise,suggestionBox,status,caption);
+    const web=make('details',null,'lsm-coordinates');
+    web.append(make('summary',t('Cerca negozio online','Find shop online')));
+    const merchant=input(web,t('Solo il nome pubblico del negozio','Public shop name only'));
+    const searchCity=input(web,t('Comune (facoltativo)','Town (optional)'));
+    merchant.maxLength=searchCity.maxLength=75;
+    merchant.autocomplete=searchCity.autocomplete='off';
+    web.append(make('p',t('Si apre Google Maps con il nome e il comune che scrivi. Non incollare la causale. Il risultato non viene salvato in automatico.','Google Maps opens with the name and town you enter. Do not paste the transaction description. Results are not saved automatically.'),'lsm-note'),
+      button(t('Cerca su Google Maps','Search Google Maps'),()=>{
+        const url=placeSearch(merchant.value,searchCity.value);
+        if(!url){setStatus(t('Scrivi solo il nome del negozio e, se vuoi, del comune: niente importi, codici o causali.','Enter only the shop and optional town name, not amounts, codes or descriptions.'));return;}
+        globalThis.open(url,'_blank','noopener,noreferrer');
+      }));
+    controls.append(quick,note,precise,suggestionBox,web,status,caption);
     function drawSuggestion(){
       suggestionBox.replaceChildren();
       if(!host.open||selected||name.value.trim()||latitude.value.trim()||longitude.value.trim())return;
       const found=suggestion(desc.value,archive?.(),skip);
-      if(found)suggestionBox.append(make('p',t('Da un’uscita locale con la stessa descrizione: ','From a local expense with the same description: ')+positionName(found),'lsm-note'),
-        button(t('Usa questo luogo','Use this place'),()=>{++deviceRequest;pending=false;selected=found;suggestionText=norm(desc.value);name.value=found.name;draw();}));
+      if(found)suggestionBox.append(make('p',(found.source==='city'?t('Comune suggerito dalla causale, da verificare: ','Town suggested from the description, please verify: '):t('Da un’uscita locale con la stessa descrizione: ','From a local expense with the same description: '))+positionName(found),'lsm-note'),
+        button(found.source==='city'?t('Usa il centro del comune','Use town centre'):t('Usa questo luogo','Use this place'),()=>{++deviceRequest;pending=false;selected=found;suggestionText=norm(desc.value);name.value=found.name;draw();}));
     }
     function draw(){
       locate.disabled=pending||!!lockReason();
@@ -121,7 +164,7 @@
       drawSuggestion();
     }
     function updateControl(){
-      if(selected?.source==='archive'&&suggestionText!==null&&suggestionText!==norm(desc.value)){
+      if(['archive','city'].includes(selected?.source)&&suggestionText!==null&&suggestionText!==norm(desc.value)){
         selected=null;suggestionText=null;name.value='';
         setStatus(t('Descrizione cambiata: il luogo suggerito è stato rimosso dalla bozza.','Description changed: suggested place removed from this draft.'));
       }
@@ -135,11 +178,11 @@
       ++deviceRequest;pending=false;
       const city=cities.find(([n])=>n===citySelect.value);
       if(!city){if(selected?.source==='city')selected=null;draw();return;}
-      name.value=city[0];selected={source:'city',name:city[0],lat:city[1],lng:city[2]};
+      suggestionText=null;name.value=city[0];selected={source:'city',name:city[0],lat:city[1],lng:city[2]};
       latitude.value=longitude.value='';draw();
       setStatus(t('Punto approssimativo: centro città.','Approximate point: city centre.'));
     });
-    if(selected)host.open=true;draw();
+    if(selected||suggestion(desc.value,archive?.(),skip))host.open=true;draw();
     function value(){
       if(pending)return {error:t('Attendi la posizione o tocca Rimuovi luogo per annullare.','Wait for the location or tap Remove place to cancel.')};
       const n=label(name.value);
@@ -274,6 +317,25 @@
       };
       items(mapped,name||t('Spese sulla mappa','Expenses on the map'));
       items(labels,t('Luogo senza coordinate','Named places without coordinates'));
+      if(!activeCluster){
+        const suggested=[];
+        for(const row of snapshot){
+          if((cat.value&&row.item.category!==cat.value)||clean(row.item.locationMapTest))continue;
+          const place=cityFromDescription(row.item.desc);
+          if(place)suggested.push({...row,place});
+          if(suggested.length>=30)break;
+        }
+        if(suggested.length){
+          const h=make('h3',t('Comuni suggeriti dalla causale','Towns suggested from descriptions'));
+          result.append(h,make('p',t('Controlla il comune e salva per mostrarlo sulla mappa.','Check and save the town to add it to the map.'),'lsm-note'));
+          for(const row of suggested){
+            const card=make('article',null,'lsm-result');
+            const copy=make('div');copy.append(make('strong',row.place.name),make('span',[fmtDate(row.item.date),row.item.desc].filter(Boolean).join(' · '),'lsm-note'));
+            card.append(copy,button(t('Verifica luogo','Check place'),()=>{d.close();edit?.(row.idx);}));
+            result.append(card);
+          }
+        }
+      }
     }
     cat.addEventListener('change',()=>{activeCluster=null;zoomed=false;draw();});
     d.addEventListener('close',()=>{d.remove();mapDialog=null;if(!document.getElementById('bankDialogC'))launch?.focus();});
@@ -285,5 +347,5 @@
     const padX=Math.max(min,(x1-x0)*.10),padY=Math.max(min,(y1-y0)*.12);
     return [x0-padX,y0-padY,x1+padX,y1+padY];
   }
-  globalThis.LannaSpendingMap=Object.freeze({field,clean,setRows,suggestion});
+  globalThis.LannaSpendingMap=Object.freeze({field,clean,setRows,suggestion,placeSearch});
 })();
