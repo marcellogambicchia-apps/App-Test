@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.1.8T","it":["Scansione archivio più efficiente senza modificare i dati.","Formattazione importi ottimizzata per lingua e valuta.","Pulizia metadati e diagnostica della versione."],"en":["More efficient archive scanning without changing data.","Optimised amount formatting by language and currency.","Cleaned metadata and version diagnostics."]}
+// LANNA_RELEASE_NOTES {"version":"1.1.9T","it":["Scrittura e revisione locale con ripristino verificato in caso di errore.","Avvio protetto in caso di archivi discordanti o non leggibili.","Copie di emergenza con tentativi non salvati; blocco del reset diretto."],"en":["Local write and revision with verified rollback after failure.","Protected startup when archives disagree or are unreadable.","Emergency copies with unsaved attempts; direct reset blocked."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
