@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.1.7T","it":["Mappa locale con punti e sfondo mondiale; immagini online facoltative.","Indice città e Paesi disponibile offline dopo installazione della cache.","Caricamento cache a gruppi e ricerca città ottimizzata."],"en":["Local map with markers and world background; optional online imagery.","City and country index available offline after cache installation.","Batched cache loading and optimised city search."]}
+// LANNA_RELEASE_NOTES {"version":"1.1.8T","it":["Scansione archivio più efficiente senza modificare i dati.","Formattazione importi ottimizzata per lingua e valuta.","Pulizia metadati e diagnostica della versione."],"en":["More efficient archive scanning without changing data.","Optimised amount formatting by language and currency.","Cleaned metadata and version diagnostics."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
