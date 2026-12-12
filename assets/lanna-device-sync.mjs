@@ -11,7 +11,7 @@ globalThis.LannaEntityTrial=entityTrial;
 globalThis.LannaDocumentTrial=documentTrial;
 globalThis.LannaProfileTrial=profileTrial;
 
-const protocol='lanna-device-sync/1', prefix='LDS1:', lifetime=180_000;
+const protocol='lanna-app-test-device-sync/1', prefix='LDST1:', lifetime=180_000;
 const maxSignal=12_000;
 function localHost(address){
  if(/^[a-z0-9-]{8,64}\.local\.?$/i.test(address))return true;
@@ -27,7 +27,9 @@ function candidateIsLocal(line){
 }
 function cleanSDP(sdp){return sdp.split(/\r?\n/).filter(line=>!line.startsWith('a=candidate:')||candidateIsLocal(line)).join('\r\n');}
 export function encodeSignal({room,type,sdp,expires}){
- return prefix+btoa(JSON.stringify({version:1,room,type,sdp:cleanSDP(sdp),expires}));
+ const code=prefix+btoa(JSON.stringify({version:1,room,type,sdp:cleanSDP(sdp),expires}));
+ if(code.length>maxSignal)throw Error('Codice di collegamento troppo lungo. Crea un nuovo invito.');
+ return code;
 }
 export function decodeSignal(code,now=Date.now()){
  const raw=String(code??'').trim();
@@ -37,7 +39,8 @@ export function decodeSignal(code,now=Date.now()){
     typeof s.sdp!=='string'||!s.sdp.startsWith('v=0')||s.sdp.split(/\r?\n/).filter(l=>l.startsWith('m=')).some(l=>!l.startsWith('m=application '))||
     !Number.isSafeInteger(s.expires)||s.expires>now+lifetime+10_000)throw Error('Codice di prova non valido.');
  if(s.expires<=now)throw Error('Codice scaduto. Crea un nuovo invito.');
- if(s.sdp.split(/\r?\n/).some(l=>l.startsWith('a=candidate:')&&!candidateIsLocal(l)))throw Error('Il codice non è per un collegamento locale.');
+ const candidates=s.sdp.split(/\r?\n/).filter(l=>l.startsWith('a=candidate:'));
+ if(!candidates.length||candidates.some(l=>!candidateIsLocal(l)))throw Error('Il codice non è per un collegamento locale.');
  return {type:s.type,sdp:s.sdp,room:s.room,expires:s.expires};
 }
 export function sampleRows(role){
@@ -51,7 +54,7 @@ export function checkSample(message,role){
  if(message?.protocol!==protocol||message.role!==peer||JSON.stringify(message.rows)!==JSON.stringify(sampleRows(peer)))throw Error('Dati di prova non validi.');
  return sampleRows(peer);
 }
-const qrPrefix='LDSZ1:';
+const qrPrefix='LDSTZ1:';
 export async function compressSignal(code){
  if(typeof CompressionStream!=='function')return code;
  const stream=new Blob([code]).stream().pipeThrough(new CompressionStream('deflate'));
@@ -129,7 +132,7 @@ function mount(host,{realTrial,saveReceived,showReceived,checkUndo,undoReceived}
  const status=el('p','','row-sub lds-instructions');status.setAttribute('role','status');
  const pairedOnly=!!realTrial&&(location.origin==='https://marcellogambicchia-apps.github.io'&&location.pathname.startsWith('/App-Test/'));
  let handshake=null,readyPair=null,pairedFingerprint=null;
- const trust=pairedOnly?createTrustStore({dbName:'lanna-archive-identity-v1'}):null;
+ const trust=pairedOnly?createTrustStore({dbName:'lanna-app-test-archive-identity-v1'}):null;
  const isOnline=()=>channel?.readyState==='open'&&(!pairedOnly||!!readyPair);
  const feedback=el('p','','lds-feedback');feedback.setAttribute('role','status');
  const actions=el('div','','lds-actions');actions.append(invite,scan,manualTitle,manual,resumeCamera,cameraOff,test,undo,reset);
@@ -144,7 +147,7 @@ function mount(host,{realTrial,saveReceived,showReceived,checkUndo,undoReceived}
  const lang=()=>{h.textContent=t('Test di collegamento','Connection test');notice.textContent=t('In fase di sviluppo','In development');intro.textContent=t('Apri questa prova su due dispositivi sulla stessa Wi‑Fi. Si usano solo movimenti fittizi. I dati personali non vengono inviati.','Open this test on two devices on the same Wi-Fi. Only sample transactions are used. Personal data is not sent.'); invite.textContent=t('Crea invito','Create invite');label.textContent=t('Incolla il codice dell’altro dispositivo','Paste the code from the other device');enter.textContent=t('Usa codice','Use code');outLabel.textContent=t('Codice da portare sull’altro dispositivo','Code for the other device');copy.textContent=t('Copia codice','Copy code');test.textContent=t('Sincronizza','Sync');undo.textContent=t('Annulla ultima sincronizzazione','Undo last sync');reset.textContent=t('Scollega','Disconnect');receivedButton.textContent=t('Vedi movimenti','See transactions');scan.textContent=t('Scansiona QR','Scan QR');resumeCamera.textContent=t('Avvia immagine','Start video');cameraOff.textContent=t('Chiudi fotocamera','Close camera');manualTitle.textContent=t('Usa un codice','Use a code');};
  lang();
  if(realTrial){notice.hidden=true;notice.style.display='none';}
- let owner=null,channel=null,role='',room='',expires=0,timeout=0,busy=false,receivedQueue=Promise.resolve();
+ let owner=null,channel=null,role='',room='',expires=0,timeout=0,disconnectTimer=0,busy=false,receivedQueue=Promise.resolve();
  let outgoing=null,lastExchange=null,undoLocal=null,undoRemote=null,undoUncertain=false;const returns=new Map(),seen=new Set();
  const validExchange=id=>typeof id==='string'&&/^[a-f0-9]{32}$/.test(id);
  const nonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -253,7 +256,7 @@ function mount(host,{realTrial,saveReceived,showReceived,checkUndo,undoReceived}
   const prior=handshake;handshake=null;readyPair=null;pairedFingerprint=null;prior?.then(link=>link.close()).catch(()=>{});
   if(undoUncertain)message=t('Collegamento chiuso durante l’annullamento. Controlla Movimenti su entrambi.','Connection closed while undoing. Check Transactions on both devices.');
   rehearsal?.close();rehearsal=null;
-  clearTimeout(timeout);clearTimeout(outgoing?.timer);outgoing=null;for(const pending of returns.values())clearTimeout(pending.timer);returns.clear();seen.clear();
+  clearTimeout(timeout);clearTimeout(disconnectTimer);disconnectTimer=0;clearTimeout(outgoing?.timer);outgoing=null;for(const pending of returns.values())clearTimeout(pending.timer);returns.clear();seen.clear();
   clearTimeout(undoLocal?.timer);clearTimeout(undoRemote?.timer);undoLocal=null;undoRemote=null;undoUncertain=false;lastExchange=null;
   const old=owner;owner=null;channel=null;role='';room='';expires=0;receivedButton.hidden=true;old?.close();realUi?.reset();
   stopCamera();setCode();input.value='';status.textContent=message;feedback.textContent='';state();
@@ -365,7 +368,12 @@ function mount(host,{realTrial,saveReceived,showReceived,checkUndo,undoReceived}
   const p=new RTCPeerConnection({iceServers:[]});owner=p;role=newRole;room=newRoom;expires=until;
   timeout=setTimeout(()=>{if(owner===p&&channel?.readyState!=='open')clear(t('Invito scaduto. Crea un nuovo invito.','Invite expired. Create a new one.'));},Math.max(0,expires-Date.now()));
   p.ondatachannel=e=>{if(owner===p&&role==='answer'&&!channel)attachChannel(e.channel,p);else e.channel.close();};
-  p.onconnectionstatechange=()=>{if(owner===p&&p.connectionState==='failed')clear(t('Collegamento non riuscito. Controlla che i dispositivi siano sulla stessa Wi‑Fi.','Connection failed. Check that the devices are on the same Wi-Fi.'));};
+  p.onconnectionstatechange=()=>{
+   if(owner!==p)return;
+   clearTimeout(disconnectTimer);disconnectTimer=0;
+   if(p.connectionState==='failed'||p.connectionState==='closed')clear(t('Collegamento non riuscito. Controlla che i dispositivi siano sulla stessa Wi‑Fi.','Connection failed. Check that the devices are on the same Wi-Fi.'));
+   else if(p.connectionState==='disconnected')disconnectTimer=setTimeout(()=>{if(owner===p&&p.connectionState==='disconnected')clear(t('Collegamento perso. Controlla il Wi‑Fi e crea un nuovo invito.','Connection lost. Check Wi-Fi and create a new invite.'));},15000);
+  };
   return p;
  }
  async function makeSignal(p,desc){
