@@ -10,7 +10,7 @@ const HASH=Object.freeze({
   "./assets/lanna-movement-deletions.mjs": "640db828cf9b8b55a92fc2655dc3f4bfbe1e9e325d217400cad151f731979eb3",
   "./assets/lanna-real-transfer-test.mjs": "6f4532ebd1dea5b8d4ad3e25557f111dce7e37775cec8806995fc6e8c754d259",
   "./assets/lanna-spending-map.css": "32ed8455041bcc07eabc38ff967bb75cf647597f9556d65028344a265645483d",
-  "./assets/lanna-spending-map.js": "52c5036521736a722c94a045403148a0f5664d9f6b0f1bd4bc5332ae42c49e7d",
+  "./assets/lanna-spending-map.js": "30c649ec844035dc6f5056caa2bee4b480b0f6cd13e1840d0755893256a01b6a",
   "./assets/lanna-sync-archive-boundary.mjs": "b46b0e2759aaad94018f7b5309791b1a5a090b05bc81dd9cadefb7fd294e3c30",
   "./assets/lanna-sync-browser-rounds.mjs": "a13ec83a7f3f74a8461b404c61e4e2aede8b6fa36a0fb25fe572fa3392d6af50",
   "./assets/lanna-sync-delta-engine.mjs": "5e67ea6b16d7d479368026034b6c06f75bcb21f4b7266f8c3de716de1911807c",
@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "50e65c6b66f118bf6f3b4b9d76752d5bce49d8b7c9239cd394d7b55c4b63df3e",
+  "./index.html": "46a6e131d3e40cfc84e1da9d1c7567c0bc245added0856b34ad12c699831ba8b",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="91d527d1bdca";
-// LANNA_RELEASE_NOTES {"version":"1.2.1T","it":["Movimenti: osservazioni incrementali delle descrizioni, senza ricollegare i nodi invariati.","Sospese le misurazioni delle descrizioni quando l’app è nascosta, con ripresa automatica."],"en":["Movement descriptions use incremental observation without reconnecting unchanged nodes.","Description measurements pause while hidden and resume automatically."]}
+const VERSION="22e944493b5b";
+// LANNA_RELEASE_NOTES {"version":"1.2.2T","it":["Leaflet viene caricato alla prima apertura della Mappa Movimenti.","Il modulo del report PDF della mappa viene caricato solo quando richiesto.","Librerie ancora incluse nella cache offline, caricamenti concorrenti condivisi."],"en":["Leaflet loads when the transaction map is first opened.","The map PDF report module loads only on request.","Both libraries stay in the offline cache; concurrent requests share one load."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
