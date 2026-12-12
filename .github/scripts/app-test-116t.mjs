@@ -1,0 +1,66 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+const read=p=>fs.readFileSync(p,'utf8'),write=(p,s)=>fs.writeFileSync(p,s);
+const exact=(s,a,b)=>{if(s.split(a).length!==2)throw Error('Unexpected base: '+a.slice(0,160));return s.replace(a,b);};
+let h=read('index.html');
+let sync=read('assets/lanna-device-sync.mjs');
+sync=exact(sync,"dbName:'lanna-archive-identity-v1'","dbName:'lanna-app-test-archive-identity-v1'");
+sync=exact(sync,"const protocol='lanna-device-sync/1', prefix='LDS1:', lifetime=180_000;","const protocol='lanna-app-test-device-sync/1', prefix='LDST1:', lifetime=180_000;");
+sync=exact(sync,"const qrPrefix='LDSZ1:';","const qrPrefix='LDSTZ1:';");
+sync=exact(sync," return prefix+btoa(JSON.stringify({version:1,room,type,sdp:cleanSDP(sdp),expires}));"," const code=prefix+btoa(JSON.stringify({version:1,room,type,sdp:cleanSDP(sdp),expires}));\n if(code.length>maxSignal)throw Error('Codice di collegamento troppo lungo. Crea un nuovo invito.');\n return code;");
+sync=exact(sync," if(s.sdp.split(/\\r?\\n/).some(l=>l.startsWith('a=candidate:')&&!candidateIsLocal(l)))throw Error('Il codice non è per un collegamento locale.');"," const candidates=s.sdp.split(/\\r?\\n/).filter(l=>l.startsWith('a=candidate:'));\n if(!candidates.length||candidates.some(l=>!candidateIsLocal(l)))throw Error('Il codice non è per un collegamento locale.');");
+sync=exact(sync,"let owner=null,channel=null,role='',room='',expires=0,timeout=0,busy=false,receivedQueue=Promise.resolve();","let owner=null,channel=null,role='',room='',expires=0,timeout=0,disconnectTimer=0,busy=false,receivedQueue=Promise.resolve();");
+sync=exact(sync,"  clearTimeout(timeout);clearTimeout(outgoing?.timer);","  clearTimeout(timeout);clearTimeout(disconnectTimer);disconnectTimer=0;clearTimeout(outgoing?.timer);");
+sync=exact(sync,"  p.onconnectionstatechange=()=>{if(owner===p&&p.connectionState==='failed')clear(t('Collegamento non riuscito. Controlla che i dispositivi siano sulla stessa Wi‑Fi.','Connection failed. Check that the devices are on the same Wi-Fi.'));};","  p.onconnectionstatechange=()=>{\n   if(owner!==p)return;\n   clearTimeout(disconnectTimer);disconnectTimer=0;\n   if(p.connectionState==='failed'||p.connectionState==='closed')clear(t('Collegamento non riuscito. Controlla che i dispositivi siano sulla stessa Wi‑Fi.','Connection failed. Check that the devices are on the same Wi-Fi.'));\n   else if(p.connectionState==='disconnected')disconnectTimer=setTimeout(()=>{if(owner===p&&p.connectionState==='disconnected')clear(t('Collegamento perso. Controlla il Wi‑Fi e crea un nuovo invito.','Connection lost. Check Wi-Fi and create a new invite.'));},15000);\n  };");
+write('assets/lanna-device-sync.mjs',sync);
+let push=read('assets/lanna-web-push.js');
+// Prevent reuse of either production ID even if the configuration is accidentally copied.
+push=exact(push,"const walletId='c3c2efd9-1d3c-4806-aacc-8486e777c0c7';","const productionIds=new Set(['c3c2efd9-1d3c-4806-aacc-8486e777c0c7','27b1b431-03ba-4725-8644-287e83811562']);");
+push=exact(push,"&&appId!==walletId;","&&!productionIds.has(appId);");
+push=exact(push,"new URL(w.scriptURL).pathname.startsWith('/Wallet-PRO/')","['/Wallet-PRO/','/Lanna/'].some(p=>new URL(w.scriptURL).pathname.startsWith(p))");
+// Only permit retry of failures before SDK initialization; do not start a second SDK on timeout.
+push=exact(push,"let sdk=null,ready=null;","let sdk=null,ready=null,initStarted=false;");
+push=exact(push,"    queue.push(async os=>{\n     try{\n      await os.init","    const init=async os=>{\n     if(initStarted)return;\n     initStarted=true;\n     try{\n      await os.init");
+push=exact(push,"    });\n    const sc=document.createElement('script');sc.src=sdkUrl;sc.async=true;\n    sc.onerror=()=>reject(Error('network'));document.head.append(sc);","    };\n    queue.push(init);\n    const sc=document.createElement('script');sc.src=sdkUrl;sc.async=true;\n    sc.onerror=()=>{const i=queue.indexOf?.(init)??-1;if(i>=0)queue.splice(i,1);sc.remove();reject(Error('network'));};document.head.append(sc);");
+push=exact(push,"  })();\n  return ready;","  })().catch(error=>{if(!initStarted&&error?.message!=='timeout')ready=null;throw error;});\n  return ready;");
+push=exact(push,"timer=setTimeout(()=>reject(Error('network')),14000)","timer=setTimeout(()=>reject(Error('timeout')),14000)");
+push=exact(push,"||phase==='wallet'||phase==='network';","||phase==='wallet'||phase==='restart';");
+push=exact(push,"else if(phase==='network')status.textContent=t('Configurazione non riuscita. Riapri Lanna quando sei online.','Setup failed. Reopen Lanna when online.');","else if(phase==='network')status.textContent=t('Configurazione non riuscita. Riprova quando sei online.','Setup failed. Retry when online.');\n   else if(phase==='restart')status.textContent=t('Inizializzazione interrotta. Riapri App Test prima di riprovare.','Initialization interrupted. Reopen App Test before retrying.');");
+push=push.replaceAll("e.message==='wallet'?'wallet':!sdk?'network':'error'","e.message==='wallet'?'wallet':!sdk?(initStarted||e.message==='timeout'?'restart':'network'):'error'").replaceAll("e.message==='wallet'?'wallet':'network'","e.message==='wallet'?'wallet':initStarted||e.message==='timeout'?'restart':'network'");
+// Manual local notification independent of OneSignal. Never sends a remote message.
+const local=String.raw`async function localProbe(){
+   if(!supported||(appleMobile&&!standalone))throw Error('unsupported');
+   const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+   if(permission!=='granted')throw Error('permission');
+   const registration=await navigator.serviceWorker.getRegistration(root.href);
+   if(!registration?.active||registration.scope!==root.href||new URL(registration.active.scriptURL).pathname!==root.pathname+'sw.js')throw Error('worker');
+   await registration.showNotification('App Test',{body:t('Prova locale riuscita. Nessun messaggio remoto inviato.','Local test succeeded. No remote message was sent.'),icon:new URL('icon-192.png',root).href,tag:'lanna-welcome'});
+  }`;
+push=exact(push,"  const sub=()=>sdk?.User?.PushSubscription;",'  '+local+'\n  const localButton=document.createElement(\'button\'),localStatus=document.createElement(\'p\');\n  localButton.type=\'button\';localButton.className=\'action-btn\';localButton.textContent=t(\'Prova notifica locale\',\'Test local notification\');localButton.disabled=!supported||(appleMobile&&!standalone);\n  localStatus.setAttribute(\'role\',\'status\');section.append(localButton,localStatus);\n  localButton.onclick=async()=>{localButton.disabled=true;localStatus.textContent=\'\';try{await localProbe();localStatus.textContent=t(\'Notifica locale richiesta al sistema. Controlla il dispositivo.\',\'Local notification requested. Check your device.\');}catch(e){localStatus.textContent=e.message===\'permission\'?t(\'Permesso non concesso.\',\'Permission not granted.\'):e.message===\'worker\'?t(\'Archivio offline non pronto: riapri App Test.\',\'Offline worker not ready: reopen App Test.\'):t(\'Prova non riuscita.\',\'Test failed.\');}finally{localButton.disabled=false;}};\n  const sub=()=>sdk?.User?.PushSubscription;');
+push=exact(push,"card.querySelector('.notify-description-c')?.after(section);","const anchor=card.querySelector('.notify-description-c');if(anchor)anchor.after(section);else card.append(section);");
+write('assets/lanna-web-push.js',push);
+// Test real QR helpers (module body before sampleRows) and local probe with mocked platform APIs.
+const qr=sync.slice(sync.indexOf('const protocol='),sync.indexOf('export function sampleRows')).replaceAll('export function','function');
+const qrContext={btoa,atob,Date};vm.createContext(qrContext);vm.runInContext(qr,qrContext);
+const now=Date.now(),room='a'.repeat(24),candidate='a=candidate:1 1 UDP 2122260223 192.168.1.5 50000 typ host';
+const code=qrContext.encodeSignal({room,type:'offer',sdp:'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'+candidate,expires:now+60000});
+assert.ok(code.startsWith('LDST1:'));assert.equal(qrContext.decodeSignal(code,now).room,room);
+assert.throws(()=>qrContext.decodeSignal(code.replace('LDST1:','LDS1:'),now));
+assert.throws(()=>qrContext.decodeSignal(code,now+60001));
+const noCandidate=qrContext.encodeSignal({room,type:'offer',sdp:'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel',expires:now+60000});
+assert.throws(()=>qrContext.decodeSignal(noCandidate,now));
+let notifications=0,permission='granted',scope='https://marcellogambicchia-apps.github.io/App-Test/';
+const root=new URL(scope);
+const testCtx={supported:true,appleMobile:false,standalone:false,Notification:{get permission(){return permission},requestPermission:async()=>permission},navigator:{serviceWorker:{getRegistration:async()=>({scope,active:{scriptURL:root.href+'sw.js'},showNotification:async()=>{notifications++;}})}},root,URL,t:(it)=>it};
+vm.createContext(testCtx);vm.runInContext(local,testCtx);await testCtx.localProbe();assert.equal(notifications,1);permission='denied';await assert.rejects(testCtx.localProbe());assert.equal(notifications,1);permission='granted';scope='https://marcellogambicchia-apps.github.io/Lanna/';await assert.rejects(testCtx.localProbe());assert.equal(notifications,1);
+h=h.replaceAll('1.1.5T</','1.1.6T</').replaceAll('aria-label="1.1.5T"','aria-label="1.1.6T"').replaceAll('Lanna App Test 1.1.5T','Lanna App Test 1.1.6T');
+write('index.html',h);
+let template=read('manutenzione/sw-template');
+const notes={version:'1.1.6T',it:['Prova notifica locale senza OneSignal.','Identità e inviti Wi-Fi separati dalla versione stabile.','Rilevamento perdita collegamento e controllo QR.'],en:['Local notification test without OneSignal.','Wi-Fi identities and invitations isolated from stable release.','Connection loss detection and QR validation.']};
+template=template.replace(/^\/\/ LANNA_RELEASE_NOTES .*$/m,'// LANNA_RELEASE_NOTES '+JSON.stringify(notes));write('manutenzione/sw-template',template);
+execFileSync('node',['manutenzione/aggiorna-cache.mjs'],{stdio:'inherit'});execFileSync('node',['manutenzione/aggiorna-cache.mjs','--check'],{stdio:'inherit'});
+for(const f of fs.readdirSync('assets').filter(f=>/^lanna-.*\.(mjs|js)$/.test(f)))execFileSync('node',['--check','assets/'+f],{stdio:'inherit'});
+execFileSync('node',['--check','sw.js'],{stdio:'inherit'});
+console.log('PASS: QR isolation and local notification probe assertions');
