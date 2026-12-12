@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.1.4T","it":["Base Lanna 1.1.4. Archivio App Test separato.","Ripristino dello stato dopo errori di salvataggio manuale.","Notifiche remote disattivate in attesa di configurazione di prova."],"en":["Based on Lanna 1.1.4. Separate test archive.","Rollback of manual transactions after save errors.","Remote notifications disabled pending test configuration."]}
+// LANNA_RELEASE_NOTES {"version":"1.1.5T","it":["Doppioni: verifica la banca nei movimenti manuali e nelle importazioni di documenti.","Protezione dei salvataggi degli eventi e verifica archivio prima di ricaricare.","Regola stipendi preservata."],"en":["Duplicates: check bank for manual entries and document imports.","Event save protection and archive verification before reloading.","Payroll matching rule preserved."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

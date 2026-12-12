@@ -125,6 +125,9 @@
        }
        if(navigator.serviceWorker.controller&&await activeVersion(navigator.serviceWorker.controller)!==target)throw Error('controller not ready');
      }else if(navigator.serviceWorker?.controller){throw Error('different controller');}
+     const archive=window.LannaDBPrimary;
+     if(!archive?.canWrite||typeof archive.flush!=='function'||typeof archive.check!=='function')throw Error('archive unavailable');
+     await archive.flush();if(!await archive.check())throw Error('archive not verified');
      // Same URL, origin and app scope; no clearing of transactions or settings.
      location.reload();
    }catch{updating=false;failure=true;render();}

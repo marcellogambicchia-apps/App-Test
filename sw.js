@@ -28,7 +28,7 @@ const HASH=Object.freeze({
   "./assets/lanna-web-pin.css": "2d4815ba5a7a0409cfef6b19ae04e4bcb11fa7512b7ac3d36ab09cd7aaae3177",
   "./assets/lanna-web-pin.mjs": "9261ac6901c44e45bd74ae63243593e7fa1cf236f1d63ead6b44093e20947fa8",
   "./assets/lanna-web-push.js": "c01fdc04421b18993f694c78ee0f6f5add50b157d0860c45145f831314352594",
-  "./assets/lanna-web.js": "a412eec12219a2a105d5c73be6a0565061bbf1128d4472b8e7b89ad1076e5212",
+  "./assets/lanna-web.js": "665134e1afe491cdabecd471f8bd316f48c314007654497130c4859400cc6a43",
   "./assets/lanna-welcome-profile.mjs": "f51b9c61876782b4037da6ea6e72b37b2267345211e6a59eb06406fa550324e8",
   "./assets/lanna-wifi-lab.css": "4b9721620e314c0f61f92ddc7c9e2aaeaff599607806b948230368d5bcdc125c",
   "./assets/lanna-wifi-pages.js": "ab444b258ff70f8cf4cd370155eea9a474b89a3aef76f63f8a37484162feef44",
@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "2e431d6a8c568a68db5e48c91a2a13a0ac42bc39675809c1458557d0f53fc20e",
+  "./index.html": "9a575e48364c3e98612b9611a9133d1027d2c1e8931ae4c97b5253a3dadf7903",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="13e4e4a570d7";
-// LANNA_RELEASE_NOTES {"version":"1.1.4T","it":["Base Lanna 1.1.4. Archivio App Test separato.","Ripristino dello stato dopo errori di salvataggio manuale.","Notifiche remote disattivate in attesa di configurazione di prova."],"en":["Based on Lanna 1.1.4. Separate test archive.","Rollback of manual transactions after save errors.","Remote notifications disabled pending test configuration."]}
+const VERSION="f1773bf14235";
+// LANNA_RELEASE_NOTES {"version":"1.1.5T","it":["Doppioni: verifica la banca nei movimenti manuali e nelle importazioni di documenti.","Protezione dei salvataggi degli eventi e verifica archivio prima di ricaricare.","Regola stipendi preservata."],"en":["Duplicates: check bank for manual entries and document imports.","Event save protection and archive verification before reloading.","Payroll matching rule preserved."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
