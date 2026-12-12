@@ -1,7 +1,7 @@
 /* Conto condiviso su Pages: associazione WebRTC a due QR e scambio su conferma. */
 (()=>{
 'use strict';
-const ui=document.getElementById('lannaWifiLab'), isPages=location.origin==='https://marcellogambicchia-apps.github.io'&&location.pathname.startsWith('/Lanna/');
+const ui=document.getElementById('lannaWifiLab'), isPages=location.origin==='https://marcellogambicchia-apps.github.io'&&location.pathname.startsWith('/App-Test/');
 const isTest=/^(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3})$/.test(location.hostname)&&new URLSearchParams(location.search).get('collaudo')==='manuale';
 if(!ui||(!isPages&&!isTest))return;
 ui.hidden=false;

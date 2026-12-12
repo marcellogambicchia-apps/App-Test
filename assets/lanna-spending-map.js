@@ -1,4 +1,4 @@
-/* Location module for App Test only. No requests from the map, external tiles or background location. Optional public map search opens only from an explicit tap. */
+/* Location module for App Test only. No background location. Street tiles and public place search require separate explicit actions. */
 (() => {
   'use strict';
   const cities = [
@@ -23,11 +23,12 @@
   function clean(raw){
     if(!raw||typeof raw!=='object'||!['gps','coordinates','city','archive','label'].includes(raw.source))return null;
     const name=label(raw.name);
-    if(raw.source==='label')return name?{source:'label',name}:null;
+    if(raw.source==='label')return name?{source:'label',name,...(raw.precision==='country'?{precision:'country'}:{})}:null;
     if(!finite(raw.lat,-90,90)||!finite(raw.lng,-180,180))return null;
     const v={source:raw.source,name,lat:raw.lat,lng:raw.lng};
     if(raw.source==='gps'&&/^\d{4}-\d{2}-\d{2}$/.test(raw.day||''))v.day=raw.day;
     if(raw.source==='archive'&&raw.approximate===true)v.approximate=true;
+    if(['city','archive'].includes(raw.source)&&raw.precision==='region')v.precision='region';
     if(raw.source==='gps'&&finite(raw.accuracy,0,1e7))v.accuracy=raw.accuracy;
     return v;
   }
@@ -36,9 +37,20 @@
   const bankCities=new Map(cities.map(([n,lat,lng])=>[norm(n),{source:'city',name:n,lat,lng}]));
   const cityKeys=[...bankCities.keys()].sort((a,b)=>b.length-a.length);
   const localProvince=new Map([['acerra','na'],['napoli','na'],['castello di cisterna','na'],['pomigliano d arco','na']]);
+  // Region reference from GSI Gazetteer of Japan, Ishikawa Ken (36°36′N, 136°38′E).
+  // This generic point never identifies a premises or the position of a transaction.
+  const japanRegions=new Map(['ishikawa','ishikawa ken','石川県'].map(k=>[k,{
+    source:'city',precision:'region',name:'Ishikawa, Giappone',lat:36.6,lng:136.6333
+  }]));
   function cityFromDescription(desc){
     if(online(desc))return null;
     const left=String(desc??'').split(/[—–]|\s-\s/,1)[0].trim();
+    const jp=norm(left).match(/^(.*?) +(?:jp|jpn)$/);
+    if(jp){
+      const tail=' '+jp[1];
+      const matches=[...japanRegions].filter(([key])=>tail.endsWith(' '+key));
+      return matches.length===1?{...matches[0][1]}:null;
+    }
     const province=/\(([a-z]{2})\)\s*$/i.exec(left)?.[1]?.toLowerCase();
     const country=/\s+it(?:a)?\s*$/i.test(left);
     if(!province&&!country)return null;
@@ -51,14 +63,218 @@
     if(province&&localProvince.get(found[0])!==province)return null;
     return bankCities.get(found[0]);
   }
+  // Only a city in an explicit country and at the end of a card descriptor can
+  // become a map point automatically. Geocoding never sends the description.
+  const countryCities=new Map();
+  function automaticIndex(country, table){
+    if(countryCities.has(country))return countryCities.get(country);
+    const index=new Map();
+    for(const [name,ascii,lat,lng] of table[country]||[]){
+      for(const key of new Set([norm(name),norm(ascii)])){
+        if(key.length<3)continue;
+        if(!index.has(key))index.set(key,{name,lat,lng});
+        else index.set(key,null); // Homonyms in the same country need human confirmation.
+      }
+    }
+    countryCities.set(country,index);
+    return index;
+  }
+  const countryNames=new Map();
+  function localCountryName(country,lang=t('it','en')){
+    try{return new Intl.DisplayNames([lang],{type:'region'}).of(country)||globalThis.LannaWorldCountries?.[country]||country;}
+    catch(_){return globalThis.LannaWorldCountries?.[country]||country;}
+  }
+  function countryNameIndex(table){
+    if(countryNames.size)return countryNames;
+    let italians,english;
+    try{italians=new Intl.DisplayNames(['it'],{type:'region'});english=new Intl.DisplayNames(['en'],{type:'region'});}catch(_){}
+    for(const [code,name] of Object.entries(table)){
+      for(const value of new Set([name,italians?.of(code),english?.of(code)])){
+        const key=norm(value);if(key.length<4)continue;
+        if(!countryNames.has(key))countryNames.set(key,code);
+        else if(countryNames.get(key)!==code)countryNames.set(key,null);
+      }
+    }
+    return countryNames;
+  }
+  function parseCardPlace(desc){
+    const table=globalThis.LannaWorldCountries;
+    if(!table||typeof desc!=='string'||desc.length>500||online(desc))return null;
+    const bancomat=/^([\s\S]+)(?:[—–]|\s+-\s+)\s*(?:pagamento|pag\.?)\s+bancomat\s*$/iu.exec(desc.trim());
+    if(bancomat){
+      // The city is in the merchant's address, not the method or card reference.
+      // Accept only the explicit format: merchant, town, terminal digits,
+      // province, Italy, then an optional masked card and reference trailer.
+      const merchant=/^pag(?:amento)?\.?\s+del\s+\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s+(?:ora\s+\d{1,2}:\d{2}\s+)?presso\s*:\s*(.+)$/iu.exec(bancomat[1].trim().replace(/\s+/gu,' '));
+      const address=merchant&&/^(.+?)\s+\d{1,5}(?:\s+\d{1,5}){0,2}\s+([a-z]{2})\s+it(?:a)?(?:\s+carta\s+n(?:um)?\.?\s*[*x]{2,}\d{1,6}(?:\s+num\.?\s+rif\.?\s+transazione\s+[a-z0-9]{1,32})?)?$/iu.exec(merchant[1]);
+      return address?{country:'IT',tokens:norm(address[1]).split(' '),province:address[2].toLowerCase()}:null;
+    }
+    const split=desc.trim().split(/\s*[—–]\s*|\s+-\s+/);
+    if(split.length<2)return null;
+    const method=norm(split.slice(1).join(' '));
+    if(!/\b(?:contactless|chip|pos|visa|mastercard|maestro|carta|carte|card)\b/.test(method))return null;
+    const tokens=norm(split[0]).split(' ');
+    const code=(tokens.at(-1)||'').toUpperCase();
+    const country=({UK:'GB',ITA:'IT',JPN:'JP'})[code]||code;
+    if(/^[A-Z]{2}$/.test(country)&&Object.hasOwn(table,country)&&tokens.length>=2)return {country,tokens:tokens.slice(0,-1)};
+    const names=countryNameIndex(table);
+    for(let n=Math.min(8,tokens.length-1);n>0;n--){
+      const suffix=tokens.slice(-n).join(' ');
+      if(!names.has(suffix))continue;
+      const match=names.get(suffix);
+      return match?{country:match,tokens:tokens.slice(0,-n)}:null;
+    }
+    return null;
+  }
+  function autoCountryFromDescription(desc){
+    const parsed=parseCardPlace(desc);
+    return parsed?{country:parsed.country,name:localCountryName(parsed.country)}:null;
+  }
+  function autoCityFromDescription(desc, parsed=parseCardPlace(desc)){
+    const table=globalThis.LannaWorldCities;
+    if(!table||!parsed)return null;
+    const {country,tokens,province}=parsed;
+    if(province){
+      const tail=' '+tokens.join(' ');
+      const known=cityKeys.find(k=>tail.endsWith(' '+k));
+      return known&&localProvince.get(known)===province?{...bankCities.get(known),country,approximate:true}:null;
+    }
+    if(country==='JP'&&[...japanRegions.keys()].some(s=>(' '+tokens.join(' ')).endsWith(' '+s)))return null;
+    const index=automaticIndex(country,table);
+    // Prefer the local Italian names already in Lanna over GeoNames'
+    // occasional English canonical spelling (e.g. Roma vs Rome).
+    const italian=country==='IT'?cityKeys.find(k=>tokens.join(' ').endsWith(' '+k)):'';
+    if(italian&&!index.has(italian))return {...bankCities.get(italian),country,approximate:true};
+    for(let n=Math.min(6,tokens.length-1);n>0;n--){
+      const suffix=tokens.slice(-n).join(' ');
+      if(!index.has(suffix))continue;
+      const city=index.get(suffix);
+      return city?{...city,source:'city',approximate:true,country}:null;
+    }
+    return null;
+  }
+  function isHomeRent(text,category){
+    if(/\b(?:seconda casa|casa vacanze|residenza diversa|autonoleggio|rimborso|storno)\b/.test(text))return false;
+    if(/\b(?:affitto|locazione|noleggio) (?:(?:dell|del|della|di|per|un|una) )*(?:auto|barca|sala|box|garage|ufficio|magazzino|negozio|locale commerciale|breve|turistic[ao])\b/.test(text))return false;
+    return /\b(?:affitto|canone (?:di )?locazione|locazione (?:abitativa|residenziale))\b/.test(text)||category==='affitto';
+  }
+  function residenceFallback(item){
+    if(!globalThis.LannaWorldCountries)return null;
+    const text=norm(item.desc),category=norm(item.category);
+    if(!text||/\b(?:indirizzo|comune di|residenza diversa|seconda casa|casa vacanze|affitto auto|autonoleggio|rimborso|storno|gas auto|bombola|ufficio|magazzino)\b/.test(text))return null;
+    // In a bank description, “via bonifico” is a payment method, not a street.
+    const addressText=text.replace(/\bvia (?:bonifico|iban|sdd|rid|sepa|internet|carta|app|home banking)\b/g,' ');
+    if(/\b(?:via|viale|piazza|vico|corso) [\p{L}]/u.test(addressText))return null;
+    const rent=isHomeRent(text,category);
+    const utility=/\b(?:bollett[ae]|utenza|utenze|fattur[ae]|fornitura|addebito|canone)\b/.test(text)&&/\b(?:luce|energia elettrica|elettricita|gas|idrico|idrica|acqua|fibra|internet casa|telefonia fissa|tari|rifiuti)\b/.test(text);
+    const domestic=/^(?:utenze domestiche|bollette|luce|gas|acqua|servizio idrico|internet casa|telefonia fissa)$/.test(category);
+    if(!rent&&!utility&&!domestic)return null;
+    const home=globalThis.LannaWelcomeProfile?.residenceForDate?.(item.date);
+    if(!home)return null;
+    return {source:'city',name:home.name+', '+localCountryName(home.country),country:home.country,city:home.name,lat:home.lat,lng:home.lng,approximate:true,fromResidence:true};
+  }
+  function effectiveMapPlace(item){
+    if(item.locationMapTest!=null)return clean(item.locationMapTest);
+    const parsed=parseCardPlace(item.desc);
+    if(!parsed)return cityFromDescription(item.desc)?null:residenceFallback(item);
+    const inferred=autoCityFromDescription(item.desc,parsed);
+    if(inferred)return {...inferred,city:inferred.name,name:inferred.name+', '+localCountryName(parsed.country)};
+    // Keep an existing more specific manual suggestion instead of suppressing it.
+    if(cityFromDescription(item.desc))return null;
+    return {source:'label',precision:'country',country:parsed.country,name:localCountryName(parsed.country)};
+  }
+  function countryQuestionCode(q){
+    const table=globalThis.LannaWorldCountries||{};
+    const alias=({usa:'US',jpn:'JP',ita:'IT'})[q];
+    return (alias&&Object.hasOwn(table,alias)?alias:countryNameIndex(table).get(q))||'';
+  }
+  function movementMapCountry(row,place){
+    if(!place)return '';
+    if(place.country)return place.country;
+    const name=String(place.name||'').trim(),key=norm(place.city||name);
+    const savedCity=bankCities.get(key);
+    if(place.source==='city'&&savedCity&&Math.hypot(place.lat-savedCity.lat,place.lng-savedCity.lng)<.025)return 'IT';
+    if(place.source==='label'&&place.precision==='country')return countryQuestionCode(key);
+    const separator=name.lastIndexOf(',');
+    if(separator>=0&&(place.source==='city'||place.source==='archive')){
+      const namedCountry=countryQuestionCode(norm(name.slice(separator+1)));
+      if(namedCountry)return namedCountry;
+    }
+    return (place.source==='city'||place.source==='archive')?autoCountryFromDescription(row.desc)?.country||'':'';
+  }
+  const bankWords=/\b(?:iban|bic|swift|xxxx|carta|pos|chip|card|contactless|visa|mastercard|bancomat|prelievo|bonifico|unired|contabilizzato|importo|pagamento|addebito|causale|cliente|riferimento|ref|transazione|numero conto)\b/;
+  function lookupText(value,area=false){
+    const valueText=String(value??'').trim().replace(/ +/g,' ');
+    const pattern=area?/^[\p{L}\p{M}][\p{L}\p{M} .,’'&-]*$/u:/^[\p{L}\p{M}][\p{L}\p{M} .’'&-]*$/u;
+    return valueText.length>=2&&valueText.length<=75&&pattern.test(valueText)&&!bankWords.test(norm(valueText))?valueText:'';
+  }
   function placeSearch(merchant,city=''){
-    const name=String(merchant).trim(),town=String(city).trim();
-    const valid=s=>s.length>=2&&s.length<=75&&/^[\p{L}\p{M}][\p{L}\p{M} .’'&-]*$/u.test(s)&&
-      !/\b(?:iban|xxxx|carta|pos|chip|bonifico|unired|contabilizzato|importo|pagamento|addebito)\b/.test(norm(s));
-    if(!valid(name)||(town&&!valid(town)))return null;
+    const name=lookupText(merchant),town=lookupText(city,true);
+    if(!name||(String(city??'').trim()&&!town))return null;
     const u=new URL('https://www.google.com/maps/search/');
-    u.searchParams.set('api','1');u.searchParams.set('query',[name,town].filter(Boolean).join(', '));
+    u.searchParams.set('api','1');
+    u.searchParams.set('query',[name,town].filter(Boolean).join(', '));
     return u.href;
+  }
+  function onlineLookupDraft(desc){
+    if(online(desc))return null;
+    const format=/^([^—–]{1,160}?)(?:[—–]|\s-\s)\s*(.+)$/u.exec(String(desc??'').trim());
+    if(!format||!/(?:^| )(?:pos|contactless|chip)(?: |$)/.test(norm(format[2])))return null;
+    const suffix=/\s+(jp|jpn|it|ita)$/i.exec(format[1].trim());
+    if(!suffix)return null;
+    const japan=suffix[1].toLowerCase().startsWith('jp'), country=japan?t('Giappone','Japan'):t('Italia','Italy');
+    const before=format[1].trim().slice(0,suffix.index).trim(),draft=cityFromDescription(desc);
+    if(!draft)return {merchant:'',area:country};
+    const keys=japan?[...japanRegions.keys()]:[norm(draft.name),...(draft.name==='Castello di Cisterna'?['castello di c']:[])];
+    const tokens=[...before.matchAll(/[\p{L}\p{N}\p{M}]+/gu)];
+    const normal=tokens.map(m=>norm(m[0]));
+    let name='';
+    for(const key of keys){
+      const size=key.split(' ').length;
+      if(normal.slice(-size).join(' ')===key){
+        name=lookupText(before.slice(0,tokens[tokens.length-size].index).trim());
+        break;
+      }
+    }
+    return {merchant:name,area:japan?t('Ishikawa, Giappone','Ishikawa, Japan'):draft.name+', '+country};
+  }
+  function lookupCoordinates(value){
+    let raw=String(value??'').trim();
+    if(raw.length>1500)return null;
+    if(/^https:\/\//i.test(raw)){
+      let url;
+      try{url=new URL(raw);}catch(_){return null;}
+      if(!['www.google.com','google.com'].includes(url.hostname)||url.port||url.username||url.password||!['/maps/search','/maps/search/'].includes(url.pathname)||url.searchParams.get('api')!=='1')return null;
+      raw=url.searchParams.get('query')||'';
+    }
+    const parts=raw.includes(';')?raw.split(';').map(x=>x.trim().replace(',','.')):raw.split(',').map(x=>x.trim());
+    if(parts.length!==2||!parts.every(x=>/^[+-]?\d{1,3}(?:\.\d{1,12})?$/.test(x)))return null;
+    const [lat,lng]=parts.map(Number);
+    return finite(lat,-90,90)&&finite(lng,-180,180)?{lat,lng}:null;
+  }
+  function townGroups(rows,category,skipAutomatic=false){
+    const groups=new Map();
+    for(const {item,idx} of rows){
+      if((category&&item.category!==category)||item.locationMapTest!=null)continue;
+      if(skipAutomatic&&autoCityFromDescription(item.desc))continue;
+      const place=cityFromDescription(item.desc);
+      if(!place)continue;
+      const key=norm(item.desc)+'|'+place.name;
+      if(!groups.has(key))groups.set(key,{place,rows:[]});
+      groups.get(key).rows.push({item,idx,description:item.desc,category:item.category});
+    }
+    return [...groups.values()];
+  }
+  function attachSuggestedTowns(expenses,proposals){
+    let count=0;
+    for(const {item,idx,description,category} of proposals){
+      if(expenses[idx]!==item||item.desc!==description||item.category!==category||item.locationMapTest!=null)continue;
+      const place=cityFromDescription(item.desc);
+      if(!place)continue;
+      expenses[idx]={...item,locationMapTest:{...place}};
+      count++;
+    }
+    return count;
   }
   function suggestion(desc,archive,skip){
     const text=norm(desc);
@@ -76,7 +292,7 @@
       if(options.size>1)return cityFromDescription(desc);
     }
     const p=options.values().next().value;
-    return p?{source:'archive',name:p.name,lat:p.lat,lng:p.lng,...(p.source==='city'?{approximate:true}:{})}:cityFromDescription(desc);
+    return p?{source:'archive',name:p.name,lat:p.lat,lng:p.lng,...(p.source==='city'?{approximate:true}:{}),...(p.precision==='region'?{precision:'region'}:{})}:cityFromDescription(desc);
   }
   function make(tag,content,cl){const n=document.createElement(tag);if(content)n.textContent=content;if(cl)n.className=cl;return n;}
   function button(text,run,cl='mini-btn'){const b=make('button',text,cl);b.type='button';b.addEventListener('click',run);return b;}
@@ -85,8 +301,8 @@
     i.type='text';i.maxLength=100;i.value=initial;i.setAttribute('data-lanna-user-text','');
     lab.append(i);parent.append(lab);return i;
   }
-  const positionName=p=>p?.name||(p?.lat!==undefined?[p.lat,p.lng].map(v=>v.toFixed(5)).join(', '):'');
-  function field(parent,{desc,date,original,seed,archive,skip}){
+  const positionName=p=>(p?.precision==='region'&&p.name==='Ishikawa, Giappone'?t(p.name,'Ishikawa, Japan'):p?.name)||(p?.lat!==undefined?[p.lat,p.lng].map(v=>v.toFixed(5)).join(', '):'');
+  function field(parent,{desc,date,original,seed,archive,skip,quickAdd,cityOnly}){
     const host=make('details',null,'lsm-field');parent.append(host);
     const heading=make('summary',t('Luogo della spesa (facoltativo)','Spending location (optional)'));
     const controls=make('div',null,'lsm-field-body');host.append(heading,controls);
@@ -141,26 +357,61 @@
     const searchCity=input(web,t('Comune (facoltativo)','Town (optional)'));
     merchant.maxLength=searchCity.maxLength=75;
     merchant.autocomplete=searchCity.autocomplete='off';
-    web.append(make('p',t('Si apre Google Maps con il nome e il comune che scrivi. Non incollare la causale. Il risultato non viene salvato in automatico.','Google Maps opens with the name and town you enter. Do not paste the transaction description. Results are not saved automatically.'),'lsm-note'),
-      button(t('Cerca su Google Maps','Search Google Maps'),()=>{
-        const url=placeSearch(merchant.value,searchCity.value);
-        if(!url){setStatus(t('Scrivi solo il nome del negozio e, se vuoi, del comune: niente importi, codici o causali.','Enter only the shop and optional town name, not amounts, codes or descriptions.'));return;}
+    const webNotice=make('p',t('Controlla il nome pubblico e la zona. La causale, la data e l’importo non vengono inviati.','Check the public name and area. The transaction description, date and amount are not sent.'),'lsm-note');
+    const webFeedback=make('p',null,'lsm-note');webFeedback.setAttribute('role','status');
+    const approval=make('div',null,'lsm-online-confirm');approval.hidden=true;
+    const chosen=make('div',null,'lsm-online-confirm');chosen.hidden=true;
+    const chosenInput=input(chosen,t('Coordinate del luogo scelto','Coordinates of the selected place'));
+    chosenInput.maxLength=1500;chosenInput.autocomplete='off';chosenInput.spellcheck=false;
+    chosenInput.placeholder='36.57, 136.66';
+    const chosenStatus=make('p',null,'lsm-note');chosenStatus.setAttribute('role','status');
+    let approvedName='';
+    chosen.prepend(make('p',t('Se Maps mostra più sedi, scegli quella giusta. Copia le coordinate del punto scelto e incollale qui.','If Maps shows multiple branches, choose the correct one. Copy the selected point’s coordinates and paste them here.'),'lsm-note'));
+    chosen.append(button(t('Usa queste coordinate','Use these coordinates'),()=>{
+      const point=lookupCoordinates(chosenInput.value);
+      if(!point){chosenStatus.textContent=t('Incolla due coordinate valide, per esempio 36.57, 136.66. I link brevi non si aprono qui.','Paste valid coordinates, for example 36.57, 136.66. Short links are not opened here.');return;}
+      ++deviceRequest;pending=false;suggestionText=null;
+      selected=clean({source:'coordinates',name:approvedName,...point});
+      name.value=approvedName;latitude.value=longitude.value=citySelect.value='';
+      chosenStatus.textContent=t('Posizione nella bozza. Tocca Salva o Conferma per aggiungerla al movimento.','Position added to the draft. Tap Save or Confirm to add it to the transaction.');
+      draw();
+    }),chosenStatus);
+    const resetWeb=()=>{approval.replaceChildren();approval.hidden=true;webFeedback.textContent='';};
+    const loadHint=()=>{const draft=onlineLookupDraft(desc.value);merchant.value=draft?.merchant||'';searchCity.value=draft?.area||'';};
+    loadHint();
+    web.addEventListener('toggle',()=>{if(!web.open)resetWeb();});
+    [merchant,searchCity].forEach(i=>i.addEventListener('input',resetWeb));
+    const review=button(t('Controlla ricerca online','Review online search'),()=>{
+      resetWeb();
+      const url=placeSearch(merchant.value,searchCity.value);
+      if(!url){webFeedback.textContent=t('Scrivi solo il nome pubblico e la zona, senza numeri, importi o riferimenti bancari.','Enter only the public name and area, without numbers, amounts or banking references.');return;}
+      const query=new URL(url).searchParams.get('query'), publicName=lookupText(merchant.value);
+      approval.append(make('p',t('Solo questo testo verrà inviato a Google Maps:','Only this text will be sent to Google Maps:'),'lsm-note'),make('strong',query));
+      const cancel=button(t('Annulla ricerca','Cancel search'),()=>{resetWeb();review.focus();});
+      const confirm=button(t('Apri Google Maps','Open Google Maps'),()=>{
+        if(approval.hidden||url!==placeSearch(merchant.value,searchCity.value))return;
         globalThis.open(url,'_blank','noopener,noreferrer');
-      }));
-    controls.append(quick,note,precise,suggestionBox,web,status,caption);
+        approvedName=publicName;chosenInput.value='';chosenStatus.textContent='';chosen.hidden=false;
+        resetWeb();
+      },'mini-btn lsm-primary');
+      approval.append(cancel,confirm);approval.hidden=false;cancel.focus();
+    });
+    web.append(webNotice,review,webFeedback,approval,chosen);
+    if(cityOnly){controls.append(status);name.parentElement.hidden=true;}
+    else controls.append(quick,note,precise,suggestionBox,web,status,caption);
     function drawSuggestion(){
       suggestionBox.replaceChildren();
       if(!host.open||selected||name.value.trim()||latitude.value.trim()||longitude.value.trim())return;
       const found=suggestion(desc.value,archive?.(),skip);
-      if(found)suggestionBox.append(make('p',(found.source==='city'?t('Comune suggerito dalla causale, da verificare: ','Town suggested from the description, please verify: '):t('Da un’uscita locale con la stessa descrizione: ','From a local expense with the same description: '))+positionName(found),'lsm-note'),
-        button(found.source==='city'?t('Usa il centro del comune','Use town centre'):t('Usa questo luogo','Use this place'),()=>{++deviceRequest;pending=false;selected=found;suggestionText=norm(desc.value);name.value=found.name;draw();}));
+      if(found)suggestionBox.append(make('p',(found.precision==='region'?t('Zona suggerita dalla causale, da verificare: ','Area suggested from the description, please verify: '):found.source==='city'?t('Comune suggerito dalla causale, da verificare: ','Town suggested from the description, please verify: '):t('Da un’uscita locale con la stessa descrizione: ','From a local expense with the same description: '))+positionName(found),'lsm-note'),
+        button(found.precision==='region'?t('Usa posizione approssimativa','Use approximate location'):found.source==='city'?t('Usa il centro del comune','Use town centre'):t('Usa questo luogo','Use this place'),()=>{++deviceRequest;pending=false;selected=found;suggestionText=norm(desc.value);name.value=found.name;draw();}));
     }
     function draw(){
       locate.disabled=pending||!!lockReason();
       const why=lockReason();
       note.textContent=why||t('Usa il GPS solo se sei nel luogo della spesa. Il sistema può usare servizi di posizione propri; Lanna non invia il luogo.','Use GPS only at the place of purchase. Your system may use its own location services; Lanna does not send the location.');
       remove.hidden=!selected&&!name.value.trim()&&!latitude.value.trim()&&!longitude.value.trim()&&!pending;
-      heading.textContent=t('Luogo della spesa','Spending location')+(selected&&selected.source!=='label'?' · '+positionName({...selected,name:label(name.value)}):' ('+t('facoltativo','optional')+')');
+      heading.textContent=(quickAdd?t('Luogo','Location'):t('Luogo della spesa','Spending location'))+(selected&&selected.source!=='label'?' · '+positionName({...selected,name:label(name.value)}):' ('+t('facoltativo','optional')+')');
       drawSuggestion();
     }
     function updateControl(){
@@ -170,7 +421,7 @@
       }
       draw();
     }
-    desc.addEventListener('input',updateControl);date.addEventListener('input',updateControl);date.addEventListener('change',updateControl);
+    desc.addEventListener('input',()=>{loadHint();resetWeb();approvedName='';chosen.hidden=true;updateControl();});date.addEventListener('input',updateControl);date.addEventListener('change',updateControl);
     host.addEventListener('toggle',draw);
     name.addEventListener('input',draw);
     [latitude,longitude].forEach(i=>i.addEventListener('input',()=>{++deviceRequest;pending=false;draw();}));
@@ -202,150 +453,715 @@
     }
     return {value};
   }
-  const ns='http://www.w3.org/2000/svg';
-  function svg(tag,attr={},text=''){
-    const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attr))n.setAttribute(k,String(v));if(text)n.textContent=text;return n;
-  }
   const eur=v=>new Intl.NumberFormat(t('it-IT','en-IE'),{style:'currency',currency:'EUR'}).format(v);
   const fmtDate=d=>String(d||'').split('-').reverse().join('/');
-  let rows=null,year,edit,launch,mapDialog;
-  function setRows(list,y,openEdit){
-    rows=list;year=y;edit=openEdit;
-    const host=document.getElementById('movCtlSpese');
-    if(!host)return;
-    if(!launch){launch=button('',openMap,'mini-btn lsm-open');host.querySelector('.bank-summary-c')?.after(launch);}
-    launch.textContent=t('Mappa delle spese','Spending map');
-    launch.hidden=!list;
-    if(!list)mapDialog?.close();
+  const tileOrigin='https://tiles.maps.eox.at';
+  const satelliteMaxZoom=14;
+  let geographicLoad=null;
+  function loadGeographicIndex(){
+    if(globalThis.LannaWorldCountries&&globalThis.LannaWorldCities)return Promise.resolve(true);
+    if(geographicLoad)return geographicLoad;
+    geographicLoad=new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.src='./assets/lanna-world-place-index.js';script.async=true;
+      const timer=setTimeout(()=>finish(false),12000);
+      function finish(ok){
+        clearTimeout(timer);script.onload=script.onerror=null;script.remove();resolve(ok);
+      }
+      script.onload=()=>finish(!!(globalThis.LannaWorldCountries&&globalThis.LannaWorldCities));
+      script.onerror=()=>finish(false);
+      document.head.append(script);
+    }).then(ok=>{if(!ok)geographicLoad=null;return ok;});
+    return geographicLoad;
   }
-  function openMap(){
-    if(!rows||mapDialog?.open)return;
+  async function movementPlace(item){
+    if(!item||typeof item!=='object')return null;
+    if(item.locationMapTest!=null)return clean(item.locationMapTest);
+    await loadGeographicIndex();
+    return effectiveMapPlace(item);
+  }
+  let mapDialog;
+  function countryColor(code){
+    const fixed={IT:'#075db4',FR:'#12674f',ES:'#a94715',JP:'#6b4398',GB:'#974260',DE:'#806014'};
+    if(fixed[code])return fixed[code];
+    if(!code)return '#3b5370';
+    const palette=['#14667b','#693c91','#9a382b','#526725','#244d94','#72501a','#8e3766','#225c4f'];
+    let hash=0;for(const c of code)hash=(Math.imul(hash,37)+c.charCodeAt(0))>>>0;
+    return palette[hash%palette.length];
+  }
+  function openMap({rows,year,years=[year],banks=[],trigger,edit,commit,initial}){
+    if(mapDialog?.open)return;
     const d=make('dialog',null,'lsm-dialog');
     d.setAttribute('aria-labelledby','lsm-title');
     mapDialog=d;
     const panel=make('div',null,'lsm-panel');
     const bar=make('header',null,'lsm-bar');
-    const header=make('div');const title=make('h2',t('Mappa delle spese','Spending map'));title.id='lsm-title';
-    const month=document.getElementById('expenseMonthFilter')?.selectedOptions?.[0]?.textContent;
-    const bank=document.querySelector('#bankCapsuleC .bank-logo-c')?.textContent?.trim();
-    const search=document.getElementById('expenseSearch')?.value?.trim();
-    header.append(title,make('p',[year,month,bank,search?('«'+search+'»'):null].filter(Boolean).join(' · '),'lsm-note'));
+    const header=make('div');const title=make('h2',t('Mappa Movimenti','Transaction map'));title.id='lsm-title';
+    const scope=make('p',null,'lsm-note');
+    header.append(title,scope);
     bar.append(header,button(t('Chiudi','Close'),()=>d.close()));
     const tools=make('div',null,'lsm-filter');
+    const yearLabel=make('label',t('Anno','Year'));
+    const yearSelect=make('select',null,'form-input');yearSelect.setAttribute('aria-label',t('Anno','Year'));
+    const requestedYear=String(initial?.year||'');
+    const chosenYear=/^(?:19|20|21)\d{2}$/.test(requestedYear)?Number(requestedYear):null;
+    const startPlace=initial?.city;
+    const startAtCity=Number.isFinite(startPlace?.lat)&&Number.isFinite(startPlace?.lng);
+    const allYears=make('option',t('Tutti gli anni','All years'));allYears.value='';yearSelect.append(allYears);
+    [...new Set([year,...years,chosenYear])].filter(y=>Number.isInteger(y)&&y>=1900&&y<2200).sort((a,b)=>b-a).forEach(y=>{
+      const option=make('option',String(y));option.value=String(y);yearSelect.append(option);
+    });
+    yearSelect.value=chosenYear===null?'':String(chosenYear);yearLabel.append(yearSelect);
     const lab=make('label',t('Categoria','Category'));
-    const cat=make('select',null,'form-input');
-    const all=make('option',t('Tutte le categorie','All categories'));all.value='';cat.append(all);
-    const snapshot=rows;
-    const categories=[...new Set(snapshot.map(({item})=>item.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-    categories.forEach(k=>{const o=make('option',globalThis.LannaLocale?.text?.(k)||k);o.value=k;cat.append(o);});
-    lab.append(cat);tools.append(lab);
-    const details=make('p',null,'lsm-note');details.setAttribute('role','status');
-    const mapHost=make('div',null,'lsm-canvas');
-    const result=make('div',null,'lsm-results');
-    panel.append(bar,tools,details,mapHost,result);d.append(panel);document.body.append(d);
-    let focusGroup=null, zoomed=false, activeCluster=null;
-    function draw(){
-      if(!d.isConnected)return;
-      const filtered=snapshot.filter(({item})=>!cat.value||item.category===cat.value);
-      let arr=filtered.map(o=>({...o,place:clean(o.item.locationMapTest)}));
-      const mapped=arr.filter(r=>r.place?.source&&r.place.source!=='label');
-      const labels=arr.filter(r=>r.place?.source==='label');
-      const noLocation=arr.length-mapped.length-labels.length;
-      const total=mapped.reduce((sum,r)=>sum+Math.round(Math.abs(Number(r.item.amount)||0)*100),0)/100;
-      details.textContent=t('Sulla mappa: ','On map: ')+mapped.length+' · '+eur(total)+' · '+t('Solo nome: ','Name only: ')+labels.length+' · '+t('Senza luogo: ','Without location: ')+noLocation;
-      result.replaceChildren();mapHost.replaceChildren();
-      if(mapped.length){
-        // A coarse geographic view and an optional close-up of saved points. Longitudes outside
-        // Italy remain plot-able on a coordinate grid; no implied streets/buildings.
-        const v=make('div',null,'lsm-map-canvas');
-        const W=520,H=340,hasElsewhere=mapped.some(({place:p})=>p.lat<35||p.lat>48||p.lng<6||p.lng>19.5);
-        let b=hasElsewhere?fitBounds(mapped,3):[4.2,33.3,21.5,49.5];
-        if(zoomed)b=fitBounds(mapped,.025);
-        const midLat=(b[1]+b[3])/2, k=Math.max(.08,Math.cos(midLat*Math.PI/180));
-        const sx=(b[2]-b[0])*k, sy=b[3]-b[1], scale=Math.min((W-50)/sx,(H-36)/sy);
-        const P=(lng,lat)=>[W/2+(lng-(b[0]+b[2])/2)*k*scale,H/2-(lat-midLat)*scale];
-        const surface=svg('svg',{viewBox:'0 0 '+W+' '+H,role:'group','aria-label':t('Carta schematica con punti delle spese','Schematic map with spending markers')});
-        const gridStep=(b[3]-b[1])>25?20:(b[3]-b[1])>3?2:(b[3]-b[1])>.4?.2:.02;
-        const lo=P(b[0],b[1]),hi=P(b[2],b[3]);
-        for(let lon=Math.ceil(b[0]/gridStep)*gridStep;lon<b[2];lon+=gridStep){const [x]=P(lon,0);surface.append(svg('line',{x1:x,x2:x,y1:hi[1],y2:lo[1],class:'lsm-grid'}));}
-        for(let lat=Math.ceil(b[1]/gridStep)*gridStep;lat<b[3];lat+=gridStep){const [,y]=P(0,lat);surface.append(svg('line',{x1:lo[0],x2:hi[0],y1:y,y2:y,class:'lsm-grid'}));}
-        for(const points of outlines)surface.append(svg('polygon',{points:points.map(p=>P(...p).join(',')).join(' '),class:'lsm-land'}));
-        v.append(surface);
-        const coordsGroup=new Map();
-        for(const m of mapped){
-          const pt=P(m.place.lng,m.place.lat);
-          let cluster=[...coordsGroup.values()].find(c=>Math.hypot(pt[0]-c.pt[0],pt[1]-c.pt[1])<24);
-          if(!cluster){cluster={pt,indices:[],rows:[]};coordsGroup.set(m.idx,cluster);}
-          cluster.indices.push(m.idx);cluster.rows.push(m);
-        }
-        for(const cluster of coordsGroup.values()){
-          const location=cluster.rows.length>1?t('Spese in quest’area: ','Expenses in this area: ')+cluster.rows.length:positionName(cluster.rows[0].place);
-          const btn=button(String(cluster.rows.length),()=>{
-            activeCluster=cluster.indices;
-            renderList(cluster.rows,labels,location);
-            result.querySelector('h3')?.focus({preventScroll:true});
-          },'lsm-marker');
-          btn.title=location;btn.setAttribute('aria-label',location);
-          btn.style.left=cluster.pt[0]/W*100+'%';btn.style.top=cluster.pt[1]/H*100+'%';v.append(btn);
-        }
-        mapHost.append(v);
-        const bottom=make('div',null,'lsm-map-footer');
-        bottom.append(make('p',t('Carta schematica offline · senza mappa stradale','Offline schematic map · no street map'),'lsm-note'),
-          button(zoomed?t('Vista d’insieme','Overview'):t('Avvicina ai punti','Fit to markers'),()=>{
-            zoomed=!zoomed;activeCluster=null;draw();mapHost.querySelector('.lsm-map-footer button')?.focus();
-          }));
-        mapHost.append(bottom);
-      }else mapHost.append(make('p',t('Nessuna spesa con coordinate per questi filtri.','No expenses with coordinates for these filters.'),'lsm-empty'));
-      focusGroup=activeCluster?mapped.filter(m=>activeCluster.includes(m.idx)):null;
-      renderList(focusGroup||mapped,labels);
+    const cat=make('select',null,'form-input');cat.setAttribute('aria-label',t('Categoria','Category'));
+    function filter(label,choices){
+      const host=make('label',label), select=make('select',null,'form-input');
+      select.setAttribute('aria-label',label);
+      for(const [value,name] of choices){const option=make('option',name);option.value=value;select.append(option);}
+      host.append(select);return {host,select};
     }
-    function renderList(mapped, labels, name){
-      result.replaceChildren();
-      if(activeCluster)result.append(button(t('Mostra tutti i punti','Show all markers'),()=>{activeCluster=null;draw();result.querySelector('h3')?.focus();}));
-      const items=(entries,title)=>{
-        if(!entries.length)return;
-        const heading=make('h3',title);heading.tabIndex=-1;result.append(heading);
-        for(const row of entries){
-          const title=row.item.desc||row.item.category||t('Uscita','Expense');
-          const loc=positionName(row.place)+((row.place.source==='city'||row.place.approximate)?t(' (centro città)',' (city centre)'):'');
-          const card=make('article',null,'lsm-result');
-          const copy=make('div');copy.append(make('strong',title),make('span',[fmtDate(row.item.date),loc].filter(Boolean).join(' · '),'lsm-note'));
-          const buttons=make('div',null,'lsm-result-actions');buttons.append(make('strong',eur(Math.abs(Number(row.item.amount)||0))),
-            button(t('Modifica luogo','Edit place'),()=>{d.close();edit?.(row.idx);}));
-          card.append(copy,buttons);result.append(card);
-        }
-      };
-      items(mapped,name||t('Spese sulla mappa','Expenses on the map'));
-      items(labels,t('Luogo senza coordinate','Named places without coordinates'));
-      if(!activeCluster){
-        const suggested=[];
-        for(const row of snapshot){
-          if((cat.value&&row.item.category!==cat.value)||clean(row.item.locationMapTest))continue;
-          const place=cityFromDescription(row.item.desc);
-          if(place)suggested.push({...row,place});
-          if(suggested.length>=30)break;
-        }
-        if(suggested.length){
-          const h=make('h3',t('Comuni suggeriti dalla causale','Towns suggested from descriptions'));
-          result.append(h,make('p',t('Controlla il comune e salva per mostrarlo sulla mappa.','Check and save the town to add it to the map.'),'lsm-note'));
-          for(const row of suggested){
-            const card=make('article',null,'lsm-result');
-            const copy=make('div');copy.append(make('strong',row.place.name),make('span',[fmtDate(row.item.date),row.item.desc].filter(Boolean).join(' · '),'lsm-note'));
-            card.append(copy,button(t('Verifica luogo','Check place'),()=>{d.close();edit?.(row.idx);}));
-            result.append(card);
+    const months=Array.from({length:12},(_,m)=>[String(m+1).padStart(2,'0'),new Intl.DateTimeFormat(t('it-IT','en-IE'),{month:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2020,m,1)))]);
+    const monthFilter=filter(t('Mese','Month'),[['',t('Tutti i mesi','All months')],...months]);
+    const bankFilter=filter(t('Conto','Account'),[['',t('Tutti i conti','All accounts')],...banks]);
+    lab.append(cat);tools.append(yearLabel,lab,monthFilter.host);
+    if(banks.length)tools.append(bankFilter.host);
+    const nearby=startAtCity&&initial.near===true;
+    const countryScope=Object.hasOwn(globalThis.LannaWorldCountries||{},initial?.country||'')?initial.country:'';
+    const nearbyLabel=nearby?startPlace.name+' · '+t('entro '+nearbyKm+' km','within '+nearbyKm+' km'):countryScope?localCountryName(countryScope):'';
+    const scopeRows=()=>{
+      const scoped=rows(Number(yearSelect.value),monthFilter.select.value,bankFilter.select.value);
+      if(nearby)return scoped.filter(({item})=>withinCityRadius(effectiveMapPlace(item),startPlace));
+      if(countryScope)return scoped.filter(({item})=>movementMapCountry(item,effectiveMapPlace(item))===countryScope);
+      return scoped;
+    };
+    const scopeNames=()=>[nearbyLabel,yearSelect.selectedOptions[0]?.textContent,monthFilter.select.selectedOptions[0]?.textContent,bankFilter.select.selectedOptions[0]?.textContent].filter(Boolean);
+    function refreshCategories(){
+      const old=cat.value, all=make('option',t('Tutte le categorie','All categories'));all.value='';
+      cat.replaceChildren(all);
+      const categories=[...new Set(scopeRows().map(({item})=>item.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+      categories.forEach(k=>{const o=make('option',globalThis.LannaLocale?.text?.(k)||k);o.value=k;cat.append(o);});
+      if(categories.includes(old))cat.value=old;
+      scope.textContent=scopeNames().filter(Boolean).join(' · ');
+    }
+    refreshCategories();
+    let reportOverlay=null,reportBusy=false;
+    const reportButton=button(t('Report PDF','PDF report'),async()=>{
+      if(reportBusy||reportOverlay)return;
+      const visible=scopeRows().filter(({item})=>!cat.value||item.category===cat.value);
+      if(!visible.length)return;
+      const filters=[nearbyLabel,yearSelect.value?t('Anno ','Year ')+yearSelect.value:yearSelect.selectedOptions[0]?.textContent,monthFilter.select.selectedOptions[0]?.textContent,cat.selectedOptions[0]?.textContent,bankFilter.select.selectedOptions[0]?.textContent];
+      reportBusy=true;reportButton.disabled=true;
+      feedback.textContent=t('Preparazione del PDF…','Preparing the PDF…');
+      try{
+        const rows=visible.map(({item})=>{
+          const place=effectiveMapPlace(item), country=movementMapCountry(item,place);
+          const title=String(place?.name||'').trim();
+          let city=place?.city||'';
+          if(!city&&place?.precision!=='country'&&place?.precision!=='region'&&country){
+            const name=title.replace(/, [^,]+$/,'');
+            const local=bankCities.get(norm(name));
+            const candidate=(globalThis.LannaWorldCities?automaticIndex(country,globalThis.LannaWorldCities).get(norm(name)):null)||(country==='IT'?local:null);
+            if(candidate)city=candidate.name;
           }
+          return {amount:item.amount,country,countryName:country?localCountryName(country):'',city,
+            point:Number.isFinite(place?.lat)&&Number.isFinite(place?.lng)?{lat:place.lat,lng:place.lng,name:city||title}:null};
+        });
+        reportOverlay=await globalThis.LannaMapReport.preview({rows,filters},
+          {host:d,isActive:()=>d.open&&d.isConnected,onClose:()=>{reportOverlay=null;panel.hidden=false;reportButton.focus();}});
+        if(reportOverlay)panel.hidden=true;
+        feedback.textContent='';
+      }catch(_){
+        if(!d.isConnected)return;
+        feedback.textContent=t('Non riesco a generare il PDF. Prova con un filtro più ristretto.','Could not generate the PDF. Try narrowing the filters.');
+        feedback.focus({preventScroll:true});
+      }finally{reportBusy=false;reportButton.disabled=indexLoading||!scopeRows().some(({item})=>!cat.value||item.category===cat.value);}
+    },'mini-btn lsm-primary lsm-pdf');
+    const details=make('p',null,'lsm-note lsm-visually-hidden');details.setAttribute('role','status');
+    const actions=make('div',null,'lsm-bulk');
+    const feedback=make('p',null,'lsm-note');feedback.setAttribute('role','status');feedback.tabIndex=-1;
+    const mapHost=make('div',null,'lsm-canvas');
+    const result=make('section',null,'lsm-results');result.id='lsm-movement-list';
+    let indexLoading=!globalThis.LannaWorldCountries;
+    const indexStatus=make('p',null,'lsm-note');indexStatus.setAttribute('role','status');
+    const summary=make('div',null,'lsm-summary-grid');
+    function counter(it,en,kind){
+      const label=t(it,en),b=button('',()=>{listMode=kind;openList(b);},'lsm-counter lsm-counter-'+kind);
+      const n=make('strong','0');b.append(n,make('span',label),make('i','›'));
+      return {b,n,label};
+    }
+    const shown=counter('Movimenti sulla mappa','Transactions on the map','mapped');
+    const unmatched=counter('Non riconosciuti','Unrecognised','unknown');
+    summary.append(shown.b,unmatched.b);
+    const searchWrap=make('div',null,'lsm-city-search');
+    const citySearch=make('input',null,'form-input');
+    citySearch.type='search';citySearch.placeholder=t('Cerca una città','Search for a city');citySearch.setAttribute('aria-label',citySearch.placeholder);citySearch.autocomplete='off';citySearch.maxLength=80;
+    if(startAtCity)citySearch.value=startPlace.name+', '+localCountryName(startPlace.country);
+    const searchResults=make('div',null,'lsm-city-results');searchResults.hidden=true;
+    const searchLabel=make('span','⌕','lsm-search-icon');searchLabel.setAttribute('aria-hidden','true');
+    searchWrap.append(searchLabel,citySearch,searchResults);
+    const legend=make('section',null,'lsm-country-legend');legend.hidden=true;
+    const legendTitle=make('h3',t('Paesi per numero di movimenti','Countries by number of transactions'));
+    legendTitle.id='lsm-country-order-title';legend.setAttribute('aria-labelledby',legendTitle.id);
+    const legendItems=make('div',null,'lsm-country-items');
+    legend.append(legendTitle,legendItems);
+    const filterBar=make('div',null,'lsm-filterbar');
+    filterBar.append(make('h3',t('Filtri','Filters')),reportButton);
+    result.hidden=true;
+    panel.append(bar,summary,details,searchWrap,indexStatus,mapHost,legend,filterBar,tools,actions,feedback,result);
+    d.append(panel);document.body.append(d);
+    const v=make('div',null,'lsm-map-canvas lsm-satellite');
+    v.setAttribute('role','group');
+    v.setAttribute('aria-label',t('Mappa satellitare con strade e punti delle spese','Satellite map with roads and spending markers'));
+    const mapMessage=make('p',null,'lsm-note');mapMessage.setAttribute('role','status');
+    const credit=make('div',null,'lsm-map-credit');
+    function creditLink(label,href){
+      const a=make('a',label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;
+    }
+    const attribution=creditLink('EOxCloudless','https://cloudless.eox.at/');
+    attribution.title=t('EOX riceve la zona inquadrata e l’indirizzo IP, non i dati dei movimenti.','EOX receives the visible area and IP address, not transaction details.');
+    const satelliteCredit=make('div');
+    satelliteCredit.append(attribution,document.createTextNode(' by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017) · '),creditLink('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'));
+    const otherCredits=make('div');
+    otherCredits.append(creditLink('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'),document.createTextNode(' · '),creditLink('Rendering © EOX / MapServer','https://maps.eox.at/'),document.createTextNode(' · '),creditLink('GeoNames','https://www.geonames.org/export/'));
+    credit.append(satelliteCredit,otherCredits);
+    const retry=button(t('Ricarica','Reload'),()=>{satellite?.redraw();roads?.redraw();},'mini-btn lsm-map-retry');
+    retry.hidden=true;
+    mapHost.append(v,mapMessage,retry);
+    let activeCluster=null, activeTitle='',activeCountry='',listMode='',returnFocus=null,limitRows=40,pending=false,groups=[];
+    let map=null, satellite=null, roads=null, markerLayer=null, currentPoints=[], currentLabels=[], currentUnknown=[], resizeObserver=null, tileTimer, living=true;
+    const clampLat=lat=>Math.max(-85.05112878,Math.min(85.05112878,lat));
+    const longitude=(lng,mid)=>lng+360*Math.round((mid-lng)/360);
+    let searchTimer, searchIndex=null, searched=startAtCity;
+    function hideSearch(){searchResults.replaceChildren();searchResults.hidden=true;}
+    function showCitySuggestions(){
+      const [rawCity,rawCountry]=citySearch.value.split(',',2);
+      const query=norm(rawCity),countryQuery=norm(rawCountry);
+      hideSearch();
+      if(query.length<2||indexLoading||!globalThis.LannaWorldCities)return;
+      if(!searchIndex){
+        searchIndex=[];
+        for(const [country,entries] of Object.entries(globalThis.LannaWorldCities)){
+          for(const [name,alias,lat,lng] of entries)searchIndex.push({country,name,lat,lng,n:norm(name),a:norm(alias)});
         }
       }
+      const places=new Set(currentPoints.map(r=>Math.round(r.place.lat*1000)+':'+Math.round(r.place.lng*1000)));
+      const candidates=[...searchIndex];
+      for(const [key,place] of bankCities)candidates.push({country:'IT',name:place.name,lat:place.lat,lng:place.lng,n:key,a:''});
+      const weight=r=>places.has(Math.round(r.lat*1000)+':'+Math.round(r.lng*1000))?0:1;
+      const results=candidates.filter(r=>(r.n.startsWith(query)||r.a.startsWith(query))&&(!countryQuery||r.country.toLowerCase()===countryQuery||norm(localCountryName(r.country)).startsWith(countryQuery)));
+      results.sort((a,b)=>((a.n===query||a.a===query)?0:1)-((b.n===query||b.a===query)?0:1)
+          || weight(a)-weight(b) || Number(!a.n.startsWith(query))-Number(!b.n.startsWith(query))
+          || a.n.length-b.n.length || a.name.localeCompare(b.name) || a.country.localeCompare(b.country));
+      const used=new Set();
+      for(const r of results){
+        const name=r.name+', '+localCountryName(r.country);
+        const key=name+'|'+r.lat+'|'+r.lng;
+        if(used.has(key))continue;
+        used.add(key);
+        const b=button(name,()=>{
+          citySearch.value=name;searched=true;hideSearch();closeList();
+          map?.setView([clampLat(r.lat),r.lng],10,{animate:false});
+          citySearch.blur();
+        },'mini-btn lsm-city-hit');
+        searchResults.append(b);
+        if(used.size===7)break;
+      }
+      if(!used.size)searchResults.append(make('p',t('Nessuna città trovata','No city found'),'lsm-note'));
+      searchResults.hidden=false;
     }
-    cat.addEventListener('change',()=>{activeCluster=null;zoomed=false;draw();});
-    d.addEventListener('close',()=>{d.remove();mapDialog=null;if(!document.getElementById('bankDialogC'))launch?.focus();});
-    d.showModal();draw();bar.querySelector('button').focus();
+    citySearch.addEventListener('input',()=>{
+      clearTimeout(searchTimer);hideSearch();
+      if(!citySearch.value.trim()&&searched){searched=false;fitPoints();}
+      searchTimer=setTimeout(showCitySuggestions,150);
+    });
+    citySearch.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&!searchResults.hidden){e.preventDefault();e.stopPropagation();hideSearch();}
+      if(e.key==='ArrowDown'&&!searchResults.hidden){e.preventDefault();searchResults.querySelector('button')?.focus();}
+      if(e.key==='Enter'&&!searchResults.hidden){e.preventDefault();searchResults.querySelector('button')?.click();}
+    });
+    searchWrap.addEventListener('focusout',e=>{if(!searchWrap.contains(e.relatedTarget))setTimeout(()=>{if(!searchWrap.contains(document.activeElement))hideSearch();},180);});
+    function fitPoints(){
+      if(!map)return;
+      if(!currentPoints.length){map.setView([15,0],1,{animate:false});return;}
+      const sorted=currentPoints.map(m=>(m.place.lng+360)%360).sort((a,b)=>a-b);
+      let cut=sorted[0],maxGap=-1;
+      sorted.forEach((value,i)=>{const next=sorted[(i+1)%sorted.length],gap=next+(i===sorted.length-1?360:0)-value;if(gap>maxGap){cut=next;maxGap=gap;}});
+      const coords=currentPoints.map(({place:p})=>{const x=(p.lng+360)%360;return [clampLat(p.lat),x<cut?x+360:x];});
+      map.fitBounds(coords,{padding:[34,28],maxZoom:12,animate:false});
+    }
+    function renderMarkers(){
+      if(!map||!markerLayer)return;
+      markerLayer.clearLayers();
+      v.dataset.zoom=String(map.getZoom());
+      const center=map.getCenter();
+      v.dataset.center=center.lat.toFixed(5)+','+center.lng.toFixed(5);
+      const clusters=new Map(),size=map.getSize();
+      for(const row of currentPoints){
+        const ll=[clampLat(row.place.lat),longitude(row.place.lng,center.lng)];
+        const p=map.latLngToContainerPoint(ll);
+        if(p.x<-18||p.y<-18||p.x>size.x+18||p.y>size.y+18)continue;
+        const pixel=map.project(ll),key=(row.country||'')+':'+Math.floor(pixel.x/39)+':'+Math.floor(pixel.y/39);
+        if(!clusters.has(key))clusters.set(key,{ll,rows:[]});
+        clusters.get(key).rows.push(row);
+      }
+      for(const {ll,rows} of clusters.values()){
+        const place=rows[0].place, code=rows[0].country, country=code?localCountryName(code):'';
+        const location=rows.length>1?t('Spese in quest’area: ','Expenses in this area: ')+rows.length:positionName(place)+(place.approximate||place.precision==='region'?t(' · posizione approssimativa',' · approximate location'):'');
+        const selected=listMode==='cluster'&&rows.some(r=>activeCluster?.includes(r.idx));
+        const btn=button(String(rows.length),()=>{
+          activeCluster=rows.map(r=>r.idx);listMode='cluster';
+          activeTitle=(rows.length>1&&country?country:positionName(place))+' · '+t(rows.length+(rows.length===1?' movimento':' movimenti'),rows.length+(rows.length===1?' transaction':' transactions'));
+          openList(btn);
+        },'lsm-marker'+(selected?' lsm-marker-selected':''));
+        btn.style.setProperty('--pin-color',countryColor(code));
+        btn.title=location;btn.setAttribute('aria-label',location+(rows.length>1&&country?' · '+country:''));
+        btn.setAttribute('aria-pressed',String(selected));
+        L.DomEvent.disableClickPropagation(btn);
+        const face=make('div',null,'lsm-marker-face');face.append(btn);
+        if(country&&map.getZoom()<=7)face.append(make('span',country,'lsm-marker-country'));
+        L.marker(ll,{keyboard:false,icon:L.divIcon({html:face,className:'lsm-satellite-marker',iconSize:[34,34],iconAnchor:[17,17]})}).addTo(markerLayer);
+      }
+    }
+    function installDesktopGestures(){
+      const fine=()=>window.matchMedia('(any-pointer: fine)').matches;
+      let startZoom=null,startPoint=null;
+      // Safari's desktop trackpad pinch is a GestureEvent, unlike the events
+      // Leaflet receives from a touch screen or from Chromium trackpads.
+      v.addEventListener('gesturestart',event=>{
+        if(!fine())return;
+        event.preventDefault();
+        startZoom=map.getZoom();
+        const p=map.mouseEventToContainerPoint(event),size=map.getSize();
+        startPoint=Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=size.x&&p.y>=0&&p.y<=size.y?p:size.divideBy(2);
+      },{passive:false});
+      v.addEventListener('gesturechange',event=>{
+        if(startZoom===null)return;
+        event.preventDefault();
+        if(!Number.isFinite(event.scale)||event.scale<=0)return;
+        const z=Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),Math.round((startZoom+Math.log2(event.scale))*4)/4));
+        if(z!==map.getZoom())map.setZoomAround(startPoint,z,{animate:false});
+      },{passive:false});
+      v.addEventListener('gestureend',event=>{
+        if(startZoom===null)return;
+        event.preventDefault();startZoom=null;startPoint=null;
+      },{passive:false});
+      // A pinch over filters must not zoom the browser page. Ordinary scrolling
+      // outside the actual map is left alone, as are browser keyboard controls.
+      d.addEventListener('wheel',event=>{if(fine()&&event.ctrlKey&&!v.contains(event.target))event.preventDefault();},{passive:false});
+      for(const type of ['gesturestart','gesturechange','gestureend']){
+        d.addEventListener(type,event=>{if(fine()&&!v.contains(event.target))event.preventDefault();},{passive:false});
+      }
+    }
+    function createSatellite(){
+      if(map||!globalThis.L)return;
+      map=L.map(v,{zoomControl:false,attributionControl:false,minZoom:0,maxZoom:satelliteMaxZoom,bounceAtZoomLimits:false,zoomSnap:.25,zoomDelta:1,touchZoom:true,scrollWheelZoom:true,keyboard:true,dragging:true});
+      if(startAtCity)map.setView([clampLat(startPlace.lat),startPlace.lng],10,{animate:false});
+      else map.setView([15,0],1,{animate:false});
+      markerLayer=L.layerGroup().addTo(map);
+      let visibleTiles=0;
+      const unavailable=()=>{if(!living)return;retry.hidden=false;mapMessage.textContent=t('Immagini satellitari non disponibili. I movimenti restano visibili.','Satellite imagery unavailable. Transactions remain visible.');};
+      satellite=L.tileLayer(tileOrigin+'/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{maxNativeZoom:satelliteMaxZoom,maxZoom:satelliteMaxZoom,keepBuffer:1,updateWhenIdle:true,referrerPolicy:'no-referrer',className:'lsm-satellite-tiles'});
+      satellite.on('tileloadstart',e=>e.tile.classList.add('lsm-tile'));
+      satellite.on('loading',()=>{visibleTiles=0;retry.hidden=true;clearTimeout(tileTimer);tileTimer=setTimeout(()=>{if(!visibleTiles)unavailable();},6500);mapMessage.textContent=t('Caricamento immagini satellitari…','Loading satellite imagery…');});
+      satellite.on('tileload',()=>{visibleTiles++;retry.hidden=true;clearTimeout(tileTimer);mapMessage.textContent='';});
+      satellite.on('tileerror',()=>{if(!visibleTiles)unavailable();});
+      satellite.on('load',()=>{if(!visibleTiles)unavailable();});
+      if(!startAtCity)fitPoints();
+      satellite.addTo(map);
+      roads=L.tileLayer(tileOrigin+'/wmts/1.0.0/overlay_bright_3857/default/g/{z}/{y}/{x}.png',{maxNativeZoom:satelliteMaxZoom,maxZoom:satelliteMaxZoom,keepBuffer:1,updateWhenIdle:true,referrerPolicy:'no-referrer',className:'lsm-road-tiles'}).addTo(map);
+      v.append(credit);
+      L.DomEvent.disableClickPropagation(credit);
+      map.on('moveend',renderMarkers);
+      installDesktopGestures();
+      if(globalThis.ResizeObserver){resizeObserver=new ResizeObserver(()=>{if(living&&v.clientWidth&&v.clientHeight)map?.invalidateSize({pan:false});});resizeObserver.observe(v);}
+    }
+    function draw(refit=false){
+      if(!d.isConnected)return;
+      const filtered=scopeRows().filter(({item})=>!cat.value||item.category===cat.value);
+      const arr=filtered.map(o=>{const place=effectiveMapPlace(o.item);const country=movementMapCountry(o.item,place);return {...o,place,country};});
+      const mapped=arr.filter(r=>r.place?.source&&r.place.source!=='label');
+      const labels=arr.filter(r=>r.place?.source==='label');
+      const countryOnly=labels.filter(r=>r.place.precision==='country').length;
+      groups=townGroups(filtered,'',true);
+      const proposals=groups.flatMap(g=>g.rows);
+      reportButton.disabled=reportBusy||indexLoading||!arr.length;
+      const proposalIds=new Set(proposals.map(r=>r.idx));
+      currentUnknown=arr.filter(r=>!r.place&&!proposalIds.has(r.idx));
+      const missing=currentUnknown.length;
+      for(const [counter,n] of [[shown,mapped.length],[unmatched,missing]]){counter.n.textContent=String(n);counter.b.disabled=indexLoading||!n;counter.b.setAttribute('aria-label',n+' '+counter.label);counter.b.setAttribute('aria-controls',result.id);}
+      const total=mapped.reduce((sum,r)=>sum+Math.round(Math.abs(Number(r.item.amount)||0)*100),0)/100;
+      details.textContent=t('Sulla mappa: ','On map: ')+mapped.length+' · '+eur(total)+' · '+t('Solo nome: ','Name only: ')+(labels.length-countryOnly)+(countryOnly?' · '+t('Solo Paese: ','Country only: ')+countryOnly:'')+' · '+t('Da aggiungere: ','Ready to add: ')+proposals.length+' · '+t('Non riconosciute: ','Unrecognised: ')+missing;
+      actions.replaceChildren();
+      if(!indexLoading&&proposals.length&&commit){
+        const add=button(t('Aggiungi tutte le posizioni','Add all locations'),()=>{
+          const hasRegion=groups.some(g=>g.place.precision==='region');
+          const confirmation=hasRegion?t('Aggiungi una posizione approssimativa per '+proposals.length+(proposals.length===1?' movimento':' movimenti')+'? Non è l’indirizzo del negozio.','Add an approximate location for '+proposals.length+(proposals.length===1?' transaction':' transactions')+'? This is not the store address.'):t('Aggiungi il centro del comune a '+proposals.length+' movimenti dei filtri attuali? Non è l’indirizzo del negozio.','Add the town centre to '+proposals.length+' transactions in the current filters? This is not the store address.');
+          actions.replaceChildren(make('p',confirmation,'lsm-note'));
+          const confirm=button(t('Conferma','Confirm'),async()=>{
+            if(pending)return;
+            pending=true;yearSelect.disabled=cat.disabled=monthFilter.select.disabled=bankFilter.select.disabled=confirm.disabled=cancel.disabled=true;
+            feedback.textContent=t('Salvataggio in corso…','Saving…');
+            let count=null;
+            try{count=await commit(proposals);}catch(_){}
+            pending=false;yearSelect.disabled=cat.disabled=monthFilter.select.disabled=bankFilter.select.disabled=false;
+            if(!d.isConnected||!d.open)return;
+            closeList();draw(true);
+            feedback.textContent=count===null?t('Salvataggio non verificato. Controlla le posizioni prima di riprovare.','Save not verified. Check locations before retrying.'):
+              count?t('Posizioni aggiunte: ','Locations added: ')+count:t('Nessuna nuova posizione da aggiungere.','No new locations to add.');
+            feedback.focus({preventScroll:true});
+          },'mini-btn lsm-primary');
+          const cancel=button(t('Annulla','Cancel'),()=>{draw();actions.querySelector('button')?.focus();});
+          actions.append(cancel,confirm);confirm.focus();
+        },'mini-btn lsm-primary');
+        actions.append(button(t('Luoghi da verificare','Places to review')+' · '+proposals.length,e=>{listMode='suggestions';openList(e.currentTarget);}),add);
+      }
+      currentPoints=mapped;currentLabels=labels;
+      createSatellite();
+      if(map){if(refit&&!searched)fitPoints();renderMarkers();}
+      else mapMessage.textContent=t('Mappa satellitare non disponibile.','Satellite map unavailable.');
+      renderLegend(mapped,labels);
+      renderCurrentList();
+    }
+    function closeList(refocus=false){
+      listMode='';activeCluster=null;activeCountry='';activeTitle='';
+      result.hidden=true;result.replaceChildren();
+      if(refocus){const target=returnFocus?.isConnected?returnFocus:shown.b.disabled?citySearch:shown.b;target?.focus();}
+      renderMarkers();
+    }
+    function openList(source){
+      returnFocus=source;limitRows=40;
+      renderCurrentList();renderMarkers();
+      result.querySelector('h3')?.focus({preventScroll:true});
+      result.scrollIntoView({block:'start',behavior:'instant'});
+    }
+    function renderCurrentList(){
+      result.replaceChildren();
+      result.hidden=!listMode;
+      if(!listMode)return;
+      const title=activeTitle||(listMode==='unknown'?t('Movimenti non riconosciuti','Unrecognised transactions'):listMode==='suggestions'?t('Luoghi suggeriti dalla causale','Places suggested from descriptions'):listMode==='labels'?t('Luoghi senza coordinate','Named places without coordinates'):t('Spese sulla mappa','Expenses on the map'));
+      const h=make('h3',title);h.tabIndex=-1;
+      const head=make('header',null,'lsm-list-head');
+      head.append(h,button(t('Chiudi elenco','Close list'),()=>closeList(true)));
+      result.append(head);
+      const entries=listMode==='unknown'?currentUnknown:listMode==='cluster'?currentPoints.filter(r=>activeCluster?.includes(r.idx)):listMode==='labels'?currentLabels.filter(r=>r.place.precision!=='country'):listMode==='country'?[...currentPoints,...currentLabels].filter(r=>r.country===activeCountry):currentPoints;
+      if(listMode==='suggestions'){
+        result.append(make('p',t('Sono luoghi approssimativi, non indirizzi dei negozi.','These are approximate places, not store addresses.'),'lsm-note'));
+        for(const group of groups.slice(0,limitRows)){
+          const [row]=group.rows;
+          const card=make('article',null,'lsm-result');
+          const copy=make('div');copy.append(make('strong',positionName(group.place)));
+          if(group.place.precision==='region')copy.append(make('span',t('Posizione approssimativa','Approximate location'),'lsm-note'));
+          copy.append(make('span',row.item.desc,'lsm-note'));
+          if(group.rows.length===1){copy.append(make('span',fmtDate(row.item.date),'lsm-note'));card.append(copy,button(t('Verifica luogo','Check place'),()=>{d.close();edit?.(row.idx);}));}
+          else{copy.append(occurrences(group.rows));card.append(copy);}
+          result.append(card);
+        }
+        more(groups.length);
+        return;
+      }
+      const byPlace=new Map();
+      for(const row of entries){
+        const desc=norm(row.item.desc),p=row.place;
+        const key=desc?JSON.stringify([desc,p?.source,p?.name,p?.lat,p?.lng,p?.precision]):row.idx;
+        if(!byPlace.has(key))byPlace.set(key,[]);
+        byPlace.get(key).push(row);
+      }
+      for(const group of [...byPlace.values()].slice(0,limitRows)){
+        const [row]=group,p=row.place;
+        const desc=row.item.desc||row.item.category||t('Uscita','Expense');
+        const loc=p?positionName(p)+(p.precision==='country'?t(' (solo Paese)',' (country only)'):p.precision==='region'?t(' (posizione approssimativa)',' (approximate area)'):p.fromResidence?t(' (città di residenza)',' (home city)'):(p.source==='city'||p.approximate)?t(' (centro città)',' (city centre)'):''):'';
+        const card=make('article',null,'lsm-result');
+        const copy=make('div');
+        copy.append(make('strong',desc),make('span',group.length===1?[fmtDate(row.item.date),loc].filter(Boolean).join(' · '):loc,'lsm-note'));
+        if(group.length>1){copy.append(occurrences(group));card.append(copy);}
+        else{
+          const buttons=make('div',null,'lsm-result-actions');
+          buttons.append(make('strong',eur(Math.abs(Number(row.item.amount)||0))),button(t('Modifica luogo','Edit place'),()=>{d.close();edit?.(row.idx);}));
+          card.append(copy,buttons);
+        }
+        result.append(card);
+      }
+      more(byPlace.size);
+    }
+    function more(total){
+      if(total<=limitRows)return;
+      result.append(button(t('Mostra altri','Show more'),()=>{
+        const oldScroll=d.scrollTop;limitRows+=40;renderCurrentList();d.scrollTop=oldScroll;
+        const cards=result.querySelectorAll('article');const n=cards[Math.max(0,limitRows-40)];
+        if(n){n.tabIndex=-1;n.focus({preventScroll:true});}
+      }));
+    }
+    function occurrences(entries){
+      const folding=make('details',null,'lsm-group');
+      folding.append(make('summary',t(entries.length+' movimenti',entries.length+' transactions')));
+      folding.addEventListener('toggle',()=>{
+        if(!folding.open||folding.childElementCount>1)return;
+        for(const entry of entries)folding.append(button(fmtDate(entry.item.date)+' · '+eur(Math.abs(Number(entry.item.amount)||0)),()=>{d.close();edit?.(entry.idx);}));
+      });
+      return folding;
+    }
+    function renderLegend(mapped,labels){
+      legendItems.replaceChildren();
+      const sets=new Map();
+      for(const row of [...mapped,...labels]){
+        if(!row.country)continue;const n=sets.get(row.country)||{total:0,located:0};
+        n.total++;if(row.place.source!=='label')n.located++;sets.set(row.country,n);
+      }
+      for(const [code,n] of [...sets].sort(([a,x],[b,y])=>y.total-x.total||localCountryName(a).localeCompare(localCountryName(b),t('it','en'))||a.localeCompare(b))){
+        const name=localCountryName(code),b=button(name+' '+n.total,()=>{listMode='country';activeCountry=code;activeTitle=name+(n.located?'':t(' · solo Paese',' · country only'));openList(b);},'mini-btn lsm-legend-pill');
+        const swatch=make('i');swatch.style.backgroundColor=countryColor(code);swatch.setAttribute('aria-hidden','true');b.prepend(swatch);
+        b.title=n.located?name:name+t(' · senza città',' · no city');
+        if(!n.located){b.setAttribute('aria-label',name+' '+n.total);b.append(make('span',t('· solo Paese','· country only'),'lsm-legend-inline-note'));}
+        legendItems.append(b);
+      }
+      const named=labels.filter(r=>r.place.precision!=='country'&&!r.country).length;
+      if(named){const b=button(t('Solo nome','Name only')+' '+named,()=>{listMode='labels';openList(b);},'mini-btn lsm-legend-pill');legendItems.append(b);}
+      legendTitle.textContent=sets.size?t('Paesi per numero di movimenti','Countries by number of transactions'):t('Luoghi dei movimenti','Transaction locations');
+      legend.hidden=!legendItems.childElementCount;
+    }
+    for(const filter of [yearSelect,monthFilter.select,bankFilter.select])filter.addEventListener('change',()=>{closeList();citySearch.value='';hideSearch();searched=false;feedback.textContent='';refreshCategories();draw(true);});
+    cat.addEventListener('change',()=>{closeList();citySearch.value='';hideSearch();searched=false;feedback.textContent='';draw(true);});
+    d.addEventListener('cancel',e=>{if(reportOverlay){e.preventDefault();reportOverlay.querySelector('button').click();}else if(listMode){e.preventDefault();closeList(true);}});
+    d.addEventListener('close',()=>{living=false;clearTimeout(searchTimer);clearTimeout(tileTimer);resizeObserver?.disconnect();map?.remove();d.remove();mapDialog=null;if(!document.getElementById('bankDialogC')&&trigger?.isConnected)trigger.focus({preventScroll:true});});
+    d.showModal();draw(true);bar.querySelector('button').focus();
+    if(indexLoading){
+      indexStatus.textContent=t('Caricamento elenco di città e Paesi…','Loading city and country index…');
+      loadGeographicIndex().then(ok=>{
+        if(!d.open)return;
+        indexLoading=false;
+        indexStatus.textContent=ok?'':t('Elenco di città e Paesi non disponibile. I luoghi già salvati restano visibili.','City and country index unavailable. Saved locations remain visible.');
+        draw(ok);
+      });
+    }
   }
-  function fitBounds(mapped,min){
-    let x0=180,x1=-180,y0=90,y1=-90;
-    for(const {place:{lng:x,lat:y}} of mapped){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
-    const padX=Math.max(min,(x1-x0)*.10),padY=Math.max(min,(y1-y0)*.12);
-    return [x0-padX,y0-padY,x1+padX,y1+padY];
+  const nearbyKm=10;
+  function placeQuestion(raw){
+    let text=norm(raw);
+    // Let brief place-first searches use exactly the same map lookup as expense-first ones.
+    const reverse=/^([\p{L} ]+?) (spese|uscite)(?: ((?:(?:nel|per il|durante il) )?(?:19|20|21)\d{2}))?$/u.exec(text);
+    if(reverse&&!/^(?:spese|uscite|totale|quanto|quanti|registra|aggiungi|crea|segna|modifica|elimina|cancella)\b/u.test(text)){
+      text=reverse[2]+' '+reverse[1]+(reverse[3]?' '+reverse[3]:'');
+    }
+    const m=/^(?:(?:nel|per il) ((?:19|20|21)\d{2}) )?(quanto(?: ho| abbiamo)? speso|quanti soldi (?:ho|abbiamo) speso|quanto ho pagato|(?:totale (?:delle )?)?(?:spese|uscite)) (.+)$/.exec(text);
+    if(!m)return null;
+    const prefix=/^(vicin[oa] (?:a |ad )?|nei dintorni (?:di |d )|(?:a|ad|in) )(.+)$/.exec(m[3]);
+    const short=/(?:spese|uscite)$/.test(m[2]);
+    if(!prefix&&!short)return null;
+    const target=prefix?.[2]||m[3];
+    const tail=/^(.+?) (?:(?:nel|per il|durante il) )?((?:19|20|21)\d{2})$/.exec(target);
+    const q=(tail?.[1]||target).trim(),year=m[1]||tail?.[2]||'';
+    if(m[1]&&tail?.[2]&&m[1]!==tail[2])return null;
+    if(/\b(?:19|20|21)\d{2}\b/.test(q)||q.length<3||q.length>75||!/^\p{L}[\p{L} ]*$/u.test(q))return null;
+    // Keep temporal, category and finance queries on their existing paths.
+    if(/^(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre|mezzogiorno|che ora|che data|totale|totali|media|medie|casa|auto|gas|luce|acqua|affitto|online|contanti|carta|carburante|ristoranti|bollette|tutte|complessive|mensili|annuali|ricorrenti|fisse|oggi|ieri|dell anno|del mese|quest|anno|ultimo|ultimi|mese|settimana|dell ultimo|delle ultime|nel|nello|nelle|negli|di|per|da|dal|con)\b/.test(q))return null;
+    const categories=globalThis.lannaActionBridge?.categories?.('expense')||[];
+    if(categories.some(x=>norm(x)===q)||(globalThis.lannaActionBridge?.banks?.()||[]).some(x=>norm(x.name)===q))return null;
+    return {q,year,near:!!prefix&&/^(?:vicin|nei dintorni)/.test(prefix[1])};
   }
-  globalThis.LannaSpendingMap=Object.freeze({field,clean,setRows,suggestion,placeSearch});
+  function withinCityRadius(place,city){
+    if(!finite(place?.lat,-90,90)||!finite(place?.lng,-180,180)||place.precision==='region'||place.precision==='country')return false;
+    const rad=Math.PI/180;
+    const a=Math.sin((place.lat-city.lat)*rad/2)**2+Math.cos(city.lat*rad)*Math.cos(place.lat*rad)*Math.sin((place.lng-city.lng)*rad/2)**2;
+    return 12742*Math.asin(Math.sqrt(Math.min(1,Math.max(0,a))))<=nearbyKm;
+  }
+  function resolveQuestionCity(q){
+    const table=globalThis.LannaWorldCities||{};
+    const countries=countryNameIndex(globalThis.LannaWorldCountries||{});
+    let key=q,wanted='';
+    const parts=q.split(' ');
+    for(let n=Math.min(6,parts.length-1);n>0;n--){
+      const suffix=parts.slice(-n).join(' '),code=suffix.toUpperCase();
+      if(/^[A-Z]{2}$/.test(code)&&Object.hasOwn(table,code))wanted=code;
+      else wanted=countries.get(suffix)||'';
+      if(wanted){key=parts.slice(0,-n).join(' ');break;}
+    }
+    const italian=bankCities.get(key);
+    if(italian&&(!wanted||wanted==='IT')){
+      const aliases=new Set([key]);
+      // Match the catalogue's alternate canonical name when its centre is
+      // very close to the built-in city centre, without creating a new point.
+      let nearest=null,distance=.025;
+      for(const rec of table.IT||[]){
+        const d=Math.hypot(rec[2]-italian.lat,rec[3]-italian.lng);
+        if(d<distance){nearest=rec;distance=d;}
+      }
+      if(nearest){aliases.add(norm(nearest[0]));if(nearest[1])aliases.add(norm(nearest[1]));}
+      return [{country:'IT',name:italian.name,aliases,lat:italian.lat,lng:italian.lng}];
+    }
+    const matches=[];
+    for(const [country,records] of Object.entries(table)){
+      if(wanted&&wanted!==country)continue;
+      for(const [name,alias,lat,lng] of records)if(norm(name)===key||norm(alias)===key)matches.push({country,name,lat,lng,aliases:new Set([norm(name),norm(alias),key].filter(Boolean))});
+    }
+    return matches;
+  }
+  async function resolveResidenceCity(input){
+    const q=norm(input);
+    if(q.length<2||q.length>110||!/^[\p{L} ]+$/u.test(q))return {reason:'missing'};
+    if(!await loadGeographicIndex())return {reason:'offline'};
+    const matches=resolveQuestionCity(q);
+    if(matches.length!==1)return {reason:matches.length?'ambiguous':'missing'};
+    const {name,country,lat,lng}=matches[0];
+    return {place:{name,country,lat,lng}};
+  }
+  function cityRows(city,year,near){
+    const all=globalThis.lannaActionBridge?.mapLocalExpenses?.()||[],country=norm(localCountryName(city.country));
+    const exactName=name=>{
+      const n=norm(name);
+      for(const a of city.aliases)if(n===a||n===a+' '+country)return true;
+      return false;
+    };
+    const matches=[];
+    for(const row of all){
+      if(year&&String(row.date||'').slice(0,4)!==year)continue;
+      const place=effectiveMapPlace(row);
+      if(!place)continue;
+      if(city.countryOnly){
+        if(movementMapCountry(row,place)!==city.country)continue;
+      }else if(place.precision==='country'||place.precision==='region')continue;
+      else if(near){
+        if(!withinCityRadius(place,city))continue;
+      }else{
+        if(place.country&&place.country!==city.country)continue;
+        // Exact city requests do not classify unnamed GPS points by proximity.
+        if(!exactName(place.city||place.name))continue;
+      }
+      const cents=globalThis.LannaMoney?.cents?.(row.amount)??Math.round(Number(row.amount)*100);
+      if(Number.isSafeInteger(cents))matches.push({item:row,cents:Math.abs(cents)});
+    }
+    return matches.sort((a,b)=>String(b.item.date||'').localeCompare(String(a.item.date||'')));
+  }
+  function renderCityAnswer(card,city,year,entries,near){
+    const national=city.countryOnly===true;
+    const label=national?city.name:city.name+', '+localCountryName(city.country)+(near?' · '+t('entro '+nearbyKm+' km','within '+nearbyKm+' km'):''),period=year||t('tutti gli anni','all years');
+    card.replaceChildren(make('strong',label+' · '+period));
+    const actions=make('div',null,'lanna-pa-place-actions');
+    const openMapButton=button(t('Apri mappa','Open map'),()=>{
+      globalThis.lannaActionBridge?.openSpendingMap?.(openMapButton,national?{year,country:city.country}:{year,city,near});
+    });
+    openMapButton.setAttribute('aria-haspopup','dialog');
+    actions.append(openMapButton);
+
+    if(!entries.length){
+      card.append(make('p',(national?t('Nessun movimento associato a questo Paese nel periodo.','No transactions for this country in the selected period.'):near?t('Nessun movimento con posizione nei dintorni nel periodo.','No located transactions nearby in this period.'):t('Nessun movimento associato a questa città nel periodo.','No transactions for this city in the selected period.'))),actions);
+      return;
+    }
+    let cents=0;
+    for(const r of entries){cents+=r.cents;if(!Number.isSafeInteger(cents))throw Error('Invalid total');}
+    card.append(make('p',eur(cents/100)+' · '+t(entries.length+(entries.length===1?' movimento':' movimenti'),entries.length+(entries.length===1?' transaction':' transactions'))));
+    card.append(make('p',(national?t('Include i movimenti con il solo Paese riconosciuto, senza un punto sulla mappa.','Includes transactions identified only by country, without a map pin.'):near?t('Solo movimenti con una posizione entro '+nearbyKm+' km dal centro, anche approssimativa.','Only transactions with a location within '+nearbyKm+' km of the centre, including approximate locations.'):t('Solo movimenti con questa città riconosciuta.','Only transactions attributed to this city.')),'lsm-note'));
+    const open=button(t('Vedi movimenti','View transactions'),()=>{
+      const dialog=make('dialog',null,'lsm-dialog lanna-pa-place-dialog');
+      const panel=make('div',null,'lsm-panel');
+      const bar=make('header',null,'lsm-bar');
+      const head=make('div');
+      const title=make('h2',t('Movimenti · ','Transactions · ')+label);
+      title.id='lanna-pa-city-movements-title';
+      dialog.setAttribute('aria-labelledby',title.id);
+      head.append(title,make('p',period+' · '+eur(cents/100),'lsm-note'));
+      const close=button(t('Chiudi elenco','Close list'),()=>dialog.close());
+      close.setAttribute('autofocus','');
+      bar.append(head,close);
+      const list=make('div',null,'lanna-pa-place-rows');
+      list.tabIndex=0;
+      let shown=0;
+      const more=button(t('Mostra altri','Show more'),()=>{
+        const first=addRows();
+        first?.focus({preventScroll:true});
+        first?.scrollIntoView({block:'nearest'});
+      });
+      function addRows(){
+        more.remove();
+        let first;
+        const end=Math.min(shown+30,entries.length);
+        for(;shown<end;shown++){
+          const {item,cents}=entries[shown];
+          const article=make('article',null,'lsm-result');
+          const copy=make('div');copy.append(make('strong',String(item.desc||item.category||t('Uscita','Expense'))),make('span',fmtDate(item.date),'lsm-note'));
+          article.append(copy,make('strong',eur(cents/100)));list.append(article);
+          first ||= article;
+        }
+        if(shown<entries.length)list.append(more);
+        if(first)first.tabIndex=-1;
+        return first;
+      }
+      addRows();panel.append(bar,list);dialog.append(panel);
+      dialog.addEventListener('close',()=>{dialog.remove();if(open.isConnected)open.focus({preventScroll:true});},{once:true});
+      document.body.append(dialog);
+      try{dialog.showModal();}catch(_){
+        // Some embedded previews cannot show a native modal; keep a readable inline list.
+        dialog.remove();card.append(list);open.hidden=true;
+        const back=button(t('Chiudi elenco','Close list'),()=>{list.remove();open.hidden=false;open.focus();});
+        list.prepend(back);list.querySelector('article')?.scrollIntoView({block:'nearest'});
+      }
+    });
+    open.setAttribute('aria-haspopup','dialog');
+    actions.prepend(open);card.append(actions);
+  }
+  function rentPlaceQuestion(raw){
+    const q=norm(raw);
+    if(!/\b(?:affitto|canone (?:di )?locazione|rent)\b/u.test(q)||
+       !/\b(?:in (?:quale|quali) (?:citta|luog[oh]i?)|dove|where|which cit(?:y|ies))\b/u.test(q)||
+       !/\b(?:pagato|speso|pago|pagamenti|versato|quale|quali|places|paid|which|luoghi|citta)\b/u.test(q)||
+       /^(?:registra|aggiungi|crea|segna|modifica|elimina|cancella)\b/u.test(q))return null;
+    const years=[...new Set(q.match(/\b(?:19|20|21)\d{2}\b/g)||[])];
+    if(years.length>1)return null;
+    if(/\b(?:quest anno|questo anno|this year)\b/.test(q))return {year:today().slice(0,4)};
+    if(/\b(?:anno scorso|l anno scorso|last year)\b/.test(q))return {year:String(Number(today().slice(0,4))-1)};
+    return {year:years[0]||''};
+  }
+  async function renderRentPlaces(card,year){
+    await loadGeographicIndex();
+    if(!card.isConnected)return;
+    const rows=globalThis.lannaActionBridge?.mapLocalExpenses?.()||[],counts=new Map();
+    let unidentified=0;
+    for(const row of rows){
+      if(year&&String(row.date||'').slice(0,4)!==year)continue;
+      const desc=norm(row.desc),category=norm(row.category);
+      if(!isHomeRent(desc,category))continue;
+      const place=effectiveMapPlace(row);
+      const name=place?.name;
+      if(!name||place.precision==='country'||place.precision==='region'){unidentified++;continue;}
+      counts.set(name,(counts.get(name)||0)+1);
+    }
+    const period=year||t('tutti gli anni','all years');
+    card.replaceChildren(make('strong',t('Luoghi dei pagamenti dell’affitto','Rent payment locations')+' · '+period));
+    if(!counts.size)card.append(make('p',t('Non ho trovato luoghi associati ai pagamenti dell’affitto in questo periodo.','No rent payment locations were found for this period.')));
+    for(const [name,count] of [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))){
+      card.append(make('p',name+' · '+count+' '+(count===1?t('movimento','transaction'):t('movimenti','transactions'))));
+    }
+    if(unidentified)card.append(make('p',unidentified+' '+t('senza un luogo identificato','without an identified location'),'lsm-note'));
+    globalThis.LannaChatScroll?.refresh();
+  }
+  function chatPlaceQuestion(raw){
+    const rent=rentPlaceQuestion(raw),req=rent?null:placeQuestion(raw),send=globalThis.lannaSendChatMessage,chat=document.getElementById('lannaPaConversation');
+    if(rent&&typeof send==='function'&&chat){
+      send(raw,t('Cerco i luoghi dei pagamenti dell’affitto…','Looking for rent payment locations…'));
+      const card=chat.lastElementChild;
+      if(card){
+        card.classList.add('lanna-pa-place-result');card.setAttribute('aria-live','polite');
+        renderRentPlaces(card,rent.year).catch(()=>{if(card.isConnected)card.textContent=t('Non riesco a leggere i luoghi dell’affitto.','Could not read rent payment locations.');});
+      }
+      return true;
+    }
+    if(!req||typeof send!=='function'||!chat)return false;
+    send(raw,t('Cerco il luogo nei movimenti…','Looking for the location in your transactions…'));
+    const card=chat.lastElementChild;if(!card)return true;
+    card.classList.add('lanna-pa-place-result');card.setAttribute('aria-live','polite');
+    loadGeographicIndex().then(ok=>{
+      if(!card.isConnected)return;
+      if(!ok){card.textContent=t('L’elenco delle città non è disponibile. Riprova quando sei online.','City index unavailable. Try again when online.');return;}
+      const country=req.near?'':countryQuestionCode(req.q);
+      const cities=country?[{name:localCountryName(country),country,countryOnly:true}]:resolveQuestionCity(req.q);
+      if(!cities.length){card.textContent=t('Non ho trovato quella città o quel Paese. Prova con il nome completo.','City or country not found. Try the full name.');return;}
+      if(cities.length>1){
+        card.textContent=t('Ho trovato più città con quel nome. Aggiungi il Paese alla domanda.','Several cities share that name. Add the country to your question.');
+        return;
+      }
+      renderCityAnswer(card,cities[0],req.year,cityRows(cities[0],req.year,req.near),req.near);
+      globalThis.LannaChatScroll?.refresh();
+    }).catch(()=>{if(card.isConnected)card.textContent=t('Non riesco a leggere i movimenti per questa città.','Could not read the transactions for this city.');});
+    return true;
+  }
+  globalThis.LannaSpendingMap=Object.freeze({field,clean,openMap,suggestion,movementPlace,chatPlaceQuestion,resolveResidenceCity,autoCityFromDescription,autoCountryFromDescription,placeSearch,onlineLookupDraft,lookupCoordinates,townGroups,attachSuggestedTowns});
 })();

@@ -1,6 +1,6 @@
 {
-  "name": "Lanna · Il tuo bilancio in chiaro",
-  "short_name": "Lanna",
+  "name": "Lanna App Test",
+  "short_name": "App Test",
   "description": "Bilancio personale, budget e report. Dati salvati nel browser.",
   "start_url": "./index.html",
   "scope": "./",

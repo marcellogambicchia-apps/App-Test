@@ -1,8 +1,8 @@
 /* Lanna Web: ricezione facoltativa. Nessuna API di invio, nessuna notifica al deploy. */
 (() => {
  'use strict';
- const root=new URL('/Lanna/',location.origin);
- if(location.origin!=='https://marcellogambicchia-apps.github.io'||!['/Lanna/','/Lanna/index.html'].includes(location.pathname))return;
+ const root=new URL('/App-Test/',location.origin);
+ if(location.origin!=='https://marcellogambicchia-apps.github.io'||!['/App-Test/','/App-Test/index.html'].includes(location.pathname))return;
  const t=(it,en)=>window.LannaLocale?.language()==='en'?en:it;
  const path=root.pathname+'push/onesignal/';
  const database='ONE_SIGNAL_SDK_DB';
@@ -138,8 +138,12 @@
      if(permission&&await permission!=='granted')return;
      if(Notification.permission!=='granted')return;
      welcomePending=!welcomeShown&&!hadSubscriptionBefore;
-     await connect();
-     if(!sub()?.optedIn)await sub().optIn();
+     if(!sdk)await connect();
+     // Safari can grant permission and report optedIn before any push token exists.
+     // Request actual registration through OneSignal; optIn alone may only set a flag.
+     if(!sub()?.token)await sdk.Notifications.requestPermission();
+     if(Notification.permission!=='granted'){welcomePending=false;return;}
+     if(!registered())await sub().optIn();
      if(welcomePending&&!registered()){
       clearTimeout(confirmTimer);
       confirmTimer=setTimeout(()=>{if(welcomePending&&!registered()){phase='error';paint();}},18000);
