@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.2.0T","it":["Analisi bollette P.I.A. con meno array temporanei e scansioni ripetute.","Calcoli per competenza ottimizzati senza cambiare le regole contabili."],"en":["Bill analysis with fewer temporary arrays and repeated scans.","Optimized consumption-period calculations without changing accounting rules."]}
+// LANNA_RELEASE_NOTES {"version":"1.2.1T","it":["Movimenti: osservazioni incrementali delle descrizioni, senza ricollegare i nodi invariati.","Sospese le misurazioni delle descrizioni quando l’app è nascosta, con ripresa automatica."],"en":["Movement descriptions use incremental observation without reconnecting unchanged nodes.","Description measurements pause while hidden and resume automatically."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
