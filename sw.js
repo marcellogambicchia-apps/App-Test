@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "03de84c6c4918c1fb0c1d8c3995de9b092f9acd43e1761140c6d221f4f797c66",
+  "./index.html": "50e65c6b66f118bf6f3b4b9d76752d5bce49d8b7c9239cd394d7b55c4b63df3e",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="af36e9898528";
-// LANNA_RELEASE_NOTES {"version":"1.2.0T","it":["Analisi bollette P.I.A. con meno array temporanei e scansioni ripetute.","Calcoli per competenza ottimizzati senza cambiare le regole contabili."],"en":["Bill analysis with fewer temporary arrays and repeated scans.","Optimized consumption-period calculations without changing accounting rules."]}
+const VERSION="91d527d1bdca";
+// LANNA_RELEASE_NOTES {"version":"1.2.1T","it":["Movimenti: osservazioni incrementali delle descrizioni, senza ricollegare i nodi invariati.","Sospese le misurazioni delle descrizioni quando l’app è nascosta, con ripresa automatica."],"en":["Movement descriptions use incremental observation without reconnecting unchanged nodes.","Description measurements pause while hidden and resume automatically."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
