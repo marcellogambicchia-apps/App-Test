@@ -1,0 +1,34 @@
+name: Verify App Test 1.1.9T
+on:
+  push:
+    branches: [lanna-1.1.4T]
+    paths:
+      - '.github/workflows/verify-app-test-119t.yml'
+      - '.github/scripts/app-test-119t.mjs'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: app-test-119t
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'marcellogambicchia-apps/App-Test' && github.ref == 'refs/heads/lanna-1.1.4T'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: lanna-1.1.4T
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Apply and test fixes
+        run: node .github/scripts/app-test-119t.mjs
+      - name: Commit verified test version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "App Test 1.1.9T: transactional storage and protected recovery"
+          git push origin HEAD:refs/heads/lanna-1.1.4T
