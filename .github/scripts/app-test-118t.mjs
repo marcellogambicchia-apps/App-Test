@@ -19,8 +19,6 @@ h=exact(h,gate,'');
 const csp=h.match(/<meta http-equiv="Content-Security-Policy"[^>]+>\n/)[0];
 h=exact(h,csp,csp+gate);
 // Keep the header and existing visual layout; eliminate duplicate static metadata only.
-h=exact(h,'<meta name="apple-mobile-web-app-title" content="Lanna">\n','');
-h=exact(h,'<meta name="theme-color" content="#FFF3E8">\n','');
 // Test real storage isolation code with realistic mock enumeration and external key changes.
 let calls=0;
 class Storage{
