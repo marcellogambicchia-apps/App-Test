@@ -6,7 +6,7 @@ const read=p=>fs.readFileSync(p,'utf8'),write=(p,s)=>fs.writeFileSync(p,s);
 const exact=(s,a,b)=>{if(s.split(a).length!==2)throw Error('Unexpected base: '+a.slice(0,160));return s.replace(a,b);};
 let h=read('index.html');
 const old=h;
-h=exact(h," window.LannaAppTestIsolated=true;"," Object.defineProperty(window,'LannaAppTestStorageKeys',{value:()=>keys().map(k=>k.slice(prefix.length)),writable:false,configurable:false});\n window.LannaAppTestIsolated=true;");
+h=exact(h,"window.LannaAppTestIsolated=true;","Object.defineProperty(window,'LannaAppTestStorageKeys',{value:()=>keys().map(k=>k.slice(prefix.length)),writable:false,configurable:false});\n window.LannaAppTestIsolated=true;");
 h=exact(h," for(let i=0;i<localStorage.length;i++){\n  const key=localStorage.key(i);\n  if(key&&backupKey(key))keys[key]=localStorage.getItem(key);\n }"," for(const key of window.LannaAppTestStorageKeys()){\n  if(key&&backupKey(key))keys[key]=localStorage.getItem(key);\n }");
 h=exact(h,"function localSnapshot(){const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&match(k))out[k]=localStorage.getItem(k)}return out}","function localSnapshot(){const out={};for(const k of window.LannaAppTestStorageKeys()){if(k&&match(k))out[k]=localStorage.getItem(k)}return out}");
 h=exact(h," for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i),value=localStorage.getItem(key)||'',n=bytes(key)+bytes(value);total+=n;count++;"," for(const key of window.LannaAppTestStorageKeys()){var value=localStorage.getItem(key)||'',n=bytes(key)+bytes(value);total+=n;count++;");
