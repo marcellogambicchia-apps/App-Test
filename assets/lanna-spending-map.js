@@ -457,6 +457,30 @@
   const fmtDate=d=>String(d||'').split('-').reverse().join('/');
   const tileOrigin='https://tiles.maps.eox.at';
   const satelliteMaxZoom=14;
+  // LAZY-MAP-START: local scripts, shared in-flight promises, retry after failure.
+  const lazyMapLoads=new Map();
+  function loadMapScript(path,ready){
+    if(ready())return Promise.resolve(true);
+    if(lazyMapLoads.has(path))return lazyMapLoads.get(path);
+    const task=new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.src=path;script.async=true;
+      let done=false;
+      const timer=setTimeout(()=>finish(false),12000);
+      function finish(ok){
+        if(done)return;
+        done=true;clearTimeout(timer);script.onload=script.onerror=null;script.remove();resolve(ok);
+      }
+      script.onload=()=>finish(!!ready());
+      script.onerror=()=>finish(false);
+      try{document.head.append(script);}catch{finish(false);}
+    }).finally(()=>lazyMapLoads.delete(path));
+    lazyMapLoads.set(path,task);
+    return task;
+  }
+  const loadLeaflet=()=>loadMapScript('./assets/leaflet-1.9.4.js',()=>typeof globalThis.L?.map==='function');
+  const loadMapReport=()=>loadMapScript('./assets/lanna-map-report.js',()=>typeof globalThis.LannaMapReport?.preview==='function');
+  // LAZY-MAP-END
   let geographicLoad=null;
   function loadGeographicIndex(){
     if(globalThis.LannaWorldCountries&&globalThis.LannaWorldCities)return Promise.resolve(true);
@@ -553,6 +577,8 @@
       reportBusy=true;reportButton.disabled=true;
       feedback.textContent=t('Preparazione del PDF…','Preparing the PDF…');
       try{
+        if(!await loadMapReport())throw Error('Local report module unavailable');
+        if(!d.open||!d.isConnected)return;
         const rows=visible.map(({item})=>{
           const place=effectiveMapPlace(item), country=movementMapCountry(item,place);
           const title=String(place?.name||'').trim();
@@ -945,6 +971,15 @@
     d.addEventListener('cancel',e=>{if(reportOverlay){e.preventDefault();reportOverlay.querySelector('button').click();}else if(listMode){e.preventDefault();closeList(true);}});
     d.addEventListener('close',()=>{living=false;window.removeEventListener('offline',onOffline);clearTimeout(searchTimer);clearTimeout(focusTimer);clearTimeout(tileTimer);resizeObserver?.disconnect();map?.remove();d.remove();mapDialog=null;if(!document.getElementById('bankDialogC')&&trigger?.isConnected)trigger.focus({preventScroll:true});});
     d.showModal();draw(true);bar.querySelector('button').focus();
+    if(typeof globalThis.L?.map!=='function'){
+      mode.disabled=true;
+      mapMessage.textContent=t('Caricamento mappa locale…','Loading local map…');
+      loadLeaflet().then(ok=>{
+        if(!living||!d.open||!d.isConnected)return;
+        if(ok){draw(true);mode.disabled=!map;}
+        else mapMessage.textContent=t('Mappa non disponibile. Chiudi e riapri per riprovare.','Map unavailable. Close and reopen to retry.');
+      });
+    }
     if(indexLoading){
       indexStatus.textContent=t('Caricamento elenco di città e Paesi…','Loading city and country index…');
       loadGeographicIndex().then(ok=>{
