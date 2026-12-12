@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.1.9T","it":["Scrittura e revisione locale con ripristino verificato in caso di errore.","Avvio protetto in caso di archivi discordanti o non leggibili.","Copie di emergenza con tentativi non salvati; blocco del reset diretto."],"en":["Local write and revision with verified rollback after failure.","Protected startup when archives disagree or are unreadable.","Emergency copies with unsaved attempts; direct reset blocked."]}
+// LANNA_RELEASE_NOTES {"version":"1.2.0T","it":["Analisi bollette P.I.A. con meno array temporanei e scansioni ripetute.","Calcoli per competenza ottimizzati senza cambiare le regole contabili."],"en":["Bill analysis with fewer temporary arrays and repeated scans.","Optimized consumption-period calculations without changing accounting rules."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
