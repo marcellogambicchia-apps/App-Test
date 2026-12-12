@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.2.1T","it":["Movimenti: osservazioni incrementali delle descrizioni, senza ricollegare i nodi invariati.","Sospese le misurazioni delle descrizioni quando l’app è nascosta, con ripresa automatica."],"en":["Movement descriptions use incremental observation without reconnecting unchanged nodes.","Description measurements pause while hidden and resume automatically."]}
+// LANNA_RELEASE_NOTES {"version":"1.2.2T","it":["Leaflet viene caricato alla prima apertura della Mappa Movimenti.","Il modulo del report PDF della mappa viene caricato solo quando richiesto.","Librerie ancora incluse nella cache offline, caricamenti concorrenti condivisi."],"en":["Leaflet loads when the transaction map is first opened.","The map PDF report module loads only on request.","Both libraries stay in the offline cache; concurrent requests share one load."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
