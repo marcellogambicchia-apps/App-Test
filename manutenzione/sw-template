@@ -1,8 +1,11 @@
-// LANNA_RELEASE_NOTES {"version":"1.1.6T","it":["Prova notifica locale senza OneSignal.","Identità e inviti Wi-Fi separati dalla versione stabile.","Rilevamento perdita collegamento e controllo QR."],"en":["Local notification test without OneSignal.","Wi-Fi identities and invitations isolated from stable release.","Connection loss detection and QR validation."]}
+// LANNA_RELEASE_NOTES {"version":"1.1.7T","it":["Mappa locale con punti e sfondo mondiale; immagini online facoltative.","Indice città e Paesi disponibile offline dopo installazione della cache.","Caricamento cache a gruppi e ricerca città ottimizzata."],"en":["Local map with markers and world background; optional online imagery.","City and country index available offline after cache installation.","Batched cache loading and optimised city search."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
-const HOME=absolute('./index.html'), PLACE_INDEX='./assets/lanna-world-place-index.js';
+const HOME=absolute('./index.html');
+async function precache(paths,write,limit=4){
+ for(let i=0;i<paths.length;i+=limit){const results=await Promise.allSettled(paths.slice(i,i+limit).map(write));const failed=results.find(x=>x.status==='rejected');if(failed)throw failed.reason;}
+}
 async function load(path) {
  const req=new Request(absolute(path),{cache:'reload',credentials:'same-origin',redirect:'error'}),res=await fetch(req);
  if(!res.ok||res.type==='opaque')throw Error('Risorsa non disponibile: '+path);
@@ -13,8 +16,7 @@ async function load(path) {
 }
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
- try{const outcomes=await Promise.allSettled(Object.keys(HASH).filter(p=>p!==PLACE_INDEX).map(async p=>cache.put(absolute(p),await load(p))));
- const bad=outcomes.find(x=>x.status==='rejected');if(bad)throw bad.reason;
+ try{await precache(Object.keys(HASH),async p=>cache.put(absolute(p),await load(p)));
  await self.skipWaiting();}catch(e){await caches.delete(CACHE);throw e;}
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

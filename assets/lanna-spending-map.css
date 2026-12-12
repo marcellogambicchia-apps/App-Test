@@ -118,3 +118,8 @@
 .lanna-pa-place-rows .lsm-result {font-size:.875rem;line-height:1.4}
 .lsm-results .lsm-result .lsm-note,
 .lanna-pa-place-rows .lsm-result .lsm-note {font-size:.75rem}
+
+/* App Test: local map is the default; detailed imagery is optional. */
+.lsm-map-retry{margin:6px 6px 0 0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.lsm-map-retry[aria-pressed='true']{background:#075dbd;color:#fff}
+.lsm-satellite img.leaflet-image-layer{max-width:none!important;pointer-events:none;user-select:none}

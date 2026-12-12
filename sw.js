@@ -6,11 +6,11 @@ const HASH=Object.freeze({
   "./assets/jsqr-LICENSE.txt": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
   "./assets/lanna-device-sync.mjs": "b6d2d89590a52ea2fc505f700495e0a5dec77e5df239395d06a76a99d404602c",
   "./assets/lanna-map-report-world.jpg": "6c00984627301c566d8650b30c77cb875490595d9354f947313a4ec39b3fef0b",
-  "./assets/lanna-map-report.js": "de468077063f8ac26f0241bbbbb19e1ffe24c7743160014b514ca5d4b0bc32b7",
+  "./assets/lanna-map-report.js": "7239ce7801eeec50a684de9f1440e8407e44785866a8ace66387f42cfae8c2f3",
   "./assets/lanna-movement-deletions.mjs": "640db828cf9b8b55a92fc2655dc3f4bfbe1e9e325d217400cad151f731979eb3",
   "./assets/lanna-real-transfer-test.mjs": "6f4532ebd1dea5b8d4ad3e25557f111dce7e37775cec8806995fc6e8c754d259",
-  "./assets/lanna-spending-map.css": "fc5c2337c457b47a5634a816c74ac05e9f67d9b34a7cfe7570f8f0f06499a5e9",
-  "./assets/lanna-spending-map.js": "581e16d61a5745c9477459ad902791b41d2ef2e63ade9c835ccd9693548cf0ec",
+  "./assets/lanna-spending-map.css": "32ed8455041bcc07eabc38ff967bb75cf647597f9556d65028344a265645483d",
+  "./assets/lanna-spending-map.js": "52c5036521736a722c94a045403148a0f5664d9f6b0f1bd4bc5332ae42c49e7d",
   "./assets/lanna-sync-archive-boundary.mjs": "b46b0e2759aaad94018f7b5309791b1a5a090b05bc81dd9cadefb7fd294e3c30",
   "./assets/lanna-sync-browser-rounds.mjs": "a13ec83a7f3f74a8461b404c61e4e2aede8b6fa36a0fb25fe572fa3392d6af50",
   "./assets/lanna-sync-delta-engine.mjs": "5e67ea6b16d7d479368026034b6c06f75bcb21f4b7266f8c3de716de1911807c",
@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "e7ce28d6d3d36cbd37d042ac8cad1494f4faef2becb67ca4cc9bd91012c6cec4",
+  "./index.html": "f5ddd8bc00079155e3c9d8c49c0fec38c29f597d2824863630a1760bea6cded5",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,12 +80,15 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="74e83a0b474d";
-// LANNA_RELEASE_NOTES {"version":"1.1.6T","it":["Prova notifica locale senza OneSignal.","Identità e inviti Wi-Fi separati dalla versione stabile.","Rilevamento perdita collegamento e controllo QR."],"en":["Local notification test without OneSignal.","Wi-Fi identities and invitations isolated from stable release.","Connection loss detection and QR validation."]}
+const VERSION="bac73c02df09";
+// LANNA_RELEASE_NOTES {"version":"1.1.7T","it":["Mappa locale con punti e sfondo mondiale; immagini online facoltative.","Indice città e Paesi disponibile offline dopo installazione della cache.","Caricamento cache a gruppi e ricerca città ottimizzata."],"en":["Local map with markers and world background; optional online imagery.","City and country index available offline after cache installation.","Batched cache loading and optimised city search."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
-const HOME=absolute('./index.html'), PLACE_INDEX='./assets/lanna-world-place-index.js';
+const HOME=absolute('./index.html');
+async function precache(paths,write,limit=4){
+ for(let i=0;i<paths.length;i+=limit){const results=await Promise.allSettled(paths.slice(i,i+limit).map(write));const failed=results.find(x=>x.status==='rejected');if(failed)throw failed.reason;}
+}
 async function load(path) {
  const req=new Request(absolute(path),{cache:'reload',credentials:'same-origin',redirect:'error'}),res=await fetch(req);
  if(!res.ok||res.type==='opaque')throw Error('Risorsa non disponibile: '+path);
@@ -96,8 +99,7 @@ async function load(path) {
 }
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
- try{const outcomes=await Promise.allSettled(Object.keys(HASH).filter(p=>p!==PLACE_INDEX).map(async p=>cache.put(absolute(p),await load(p))));
- const bad=outcomes.find(x=>x.status==='rejected');if(bad)throw bad.reason;
+ try{await precache(Object.keys(HASH),async p=>cache.put(absolute(p),await load(p)));
  await self.skipWaiting();}catch(e){await caches.delete(CACHE);throw e;}
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

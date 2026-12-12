@@ -114,12 +114,12 @@
     }
     for(const p of pins)dot(ctx,p.x,p.y,3.8*s,p.color,'#fff');
   }
-  async function mapImage(points){
+  async function mapImage(points,onlineImagery=false){
     const c=document.createElement('canvas'),s=2;c.width=WIDTH*s;c.height=MAP_H*s;
     const ctx=c.getContext('2d',{alpha:false}), f=frame(points,c.width,c.height);
     ctx.fillStyle='#13243b';ctx.fillRect(0,0,f.w,f.h);
     const tiles=tilePlan(f), low=image('./assets/lanna-map-report-world.jpg',{wait:1500});
-    const online=globalThis.navigator?.onLine!==false;
+    const online=onlineImagery===true&&globalThis.navigator?.onLine!==false;
     const layers=online?await Promise.all(tiles.map(async tile=>[tile,await image('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/'+tile.z+'/'+tile.y+'/'+tile.x+'.jpg',{remote:true})])):[];
     const fallback=await low;
     let usedWorld=false;
@@ -203,7 +203,7 @@
   }
   async function preview(input,options={}){
     const api=globalThis.LannaReportF68;if(typeof api?.preview!=='function')throw new Error('Report PDF non disponibile');
-    const report=model(input), map=await mapImage(report.points);
+    const report=model(input), map=await mapImage(report.points,options.onlineImagery===true);
     if(options.isActive&&!options.isActive())return null;
     return api.preview(report,{...options,renderPages:m=>render(m,map)});
   }

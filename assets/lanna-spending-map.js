@@ -567,7 +567,7 @@
             point:Number.isFinite(place?.lat)&&Number.isFinite(place?.lng)?{lat:place.lat,lng:place.lng,name:city||title}:null};
         });
         reportOverlay=await globalThis.LannaMapReport.preview({rows,filters},
-          {host:d,isActive:()=>d.open&&d.isConnected,onClose:()=>{reportOverlay=null;panel.hidden=false;reportButton.focus();}});
+          {host:d,onlineImagery:satelliteEnabled,isActive:()=>d.open&&d.isConnected,onClose:()=>{reportOverlay=null;panel.hidden=false;reportButton.focus();}});
         if(reportOverlay)panel.hidden=true;
         feedback.textContent='';
       }catch(_){
@@ -624,14 +624,18 @@
     const otherCredits=make('div');
     otherCredits.append(creditLink('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'),document.createTextNode(' · '),creditLink('Rendering © EOX / MapServer','https://maps.eox.at/'),document.createTextNode(' · '),creditLink('GeoNames','https://www.geonames.org/export/'));
     credit.append(satelliteCredit,otherCredits);
-    const retry=button(t('Ricarica','Reload'),()=>{satellite?.redraw();roads?.redraw();},'mini-btn lsm-map-retry');
+    let satelliteEnabled=false;
+    const mode=button(t('Immagini online','Online imagery'),()=>{if(satelliteEnabled)disableSatellite();else enableSatellite();},'mini-btn lsm-map-retry');
+    mode.setAttribute('aria-pressed','false');
+    const retry=button(t('Ricarica','Reload'),()=>{if(satelliteEnabled){satellite?.redraw();roads?.redraw();}},'mini-btn lsm-map-retry');
     retry.hidden=true;
-    mapHost.append(v,mapMessage,retry);
+    mapHost.append(v,mapMessage,mode,retry);
     let activeCluster=null, activeTitle='',activeCountry='',listMode='',returnFocus=null,limitRows=40,pending=false,groups=[];
     let map=null, satellite=null, roads=null, markerLayer=null, currentPoints=[], currentLabels=[], currentUnknown=[], resizeObserver=null, tileTimer, living=true;
     const clampLat=lat=>Math.max(-85.05112878,Math.min(85.05112878,lat));
     const longitude=(lng,mid)=>lng+360*Math.round((mid-lng)/360);
-    let searchTimer, searchIndex=null, searched=startAtCity;
+    let searchTimer, focusTimer, searchIndex=null, searched=startAtCity;
+    const localMapNote=()=>t('Mappa locale: sfondo mondiale a bassa risoluzione. I punti restano visibili.','Local map: low-resolution world background. Markers remain visible.');
     function hideSearch(){searchResults.replaceChildren();searchResults.hidden=true;}
     function showCitySuggestions(){
       const [rawCity,rawCountry]=citySearch.value.split(',',2);
@@ -643,10 +647,10 @@
         for(const [country,entries] of Object.entries(globalThis.LannaWorldCities)){
           for(const [name,alias,lat,lng] of entries)searchIndex.push({country,name,lat,lng,n:norm(name),a:norm(alias)});
         }
+        for(const [key,place] of bankCities)searchIndex.push({country:'IT',name:place.name,lat:place.lat,lng:place.lng,n:key,a:''});
       }
       const places=new Set(currentPoints.map(r=>Math.round(r.place.lat*1000)+':'+Math.round(r.place.lng*1000)));
-      const candidates=[...searchIndex];
-      for(const [key,place] of bankCities)candidates.push({country:'IT',name:place.name,lat:place.lat,lng:place.lng,n:key,a:''});
+      const candidates=searchIndex;
       const weight=r=>places.has(Math.round(r.lat*1000)+':'+Math.round(r.lng*1000))?0:1;
       const results=candidates.filter(r=>(r.n.startsWith(query)||r.a.startsWith(query))&&(!countryQuery||r.country.toLowerCase()===countryQuery||norm(localCountryName(r.country)).startsWith(countryQuery)));
       results.sort((a,b)=>((a.n===query||a.a===query)?0:1)-((b.n===query||b.a===query)?0:1)
@@ -679,7 +683,7 @@
       if(e.key==='ArrowDown'&&!searchResults.hidden){e.preventDefault();searchResults.querySelector('button')?.focus();}
       if(e.key==='Enter'&&!searchResults.hidden){e.preventDefault();searchResults.querySelector('button')?.click();}
     });
-    searchWrap.addEventListener('focusout',e=>{if(!searchWrap.contains(e.relatedTarget))setTimeout(()=>{if(!searchWrap.contains(document.activeElement))hideSearch();},180);});
+    searchWrap.addEventListener('focusout',e=>{clearTimeout(focusTimer);if(!searchWrap.contains(e.relatedTarget))focusTimer=setTimeout(()=>{if(living&&!searchWrap.contains(document.activeElement))hideSearch();},180);});
     function fitPoints(){
       if(!map)return;
       if(!currentPoints.length){map.setView([15,0],1,{animate:false});return;}
@@ -758,23 +762,40 @@
       if(startAtCity)map.setView([clampLat(startPlace.lat),startPlace.lng],10,{animate:false});
       else map.setView([15,0],1,{animate:false});
       markerLayer=L.layerGroup().addTo(map);
+      const pane=map.createPane('lsmLocalWorld');pane.style.zIndex='190';pane.style.pointerEvents='none';
+      for(let wrap=-2;wrap<=2;wrap++)L.imageOverlay('./assets/lanna-map-report-world.jpg',[[-85.05112878,-180+360*wrap],[85.05112878,180+360*wrap]],{pane:'lsmLocalWorld',interactive:false,alt:t('Sfondo mondiale locale','Local world background')}).addTo(map);
+      if(!startAtCity)fitPoints();
+      v.append(credit);
+      L.DomEvent.disableClickPropagation(credit);
+      map.on('moveend',renderMarkers);
+      installDesktopGestures();
+      if(globalThis.ResizeObserver){resizeObserver=new ResizeObserver(()=>{if(living&&v.clientWidth&&v.clientHeight)map?.invalidateSize({pan:false});});resizeObserver.observe(v);}
+      mapMessage.textContent=localMapNote();
+    }
+    function disableSatellite(){
+      satelliteEnabled=false;clearTimeout(tileTimer);retry.hidden=true;
+      if(satellite){satellite.off();map?.removeLayer(satellite);satellite=null;}
+      if(roads){roads.off();map?.removeLayer(roads);roads=null;}
+      mode.textContent=t('Immagini online','Online imagery');mode.setAttribute('aria-pressed','false');mapMessage.textContent=localMapNote();
+    }
+    function enableSatellite(){
+      if(!map||satelliteEnabled)return;
+      if(navigator.onLine===false){mapMessage.textContent=t('Internet non disponibile. Mappa locale attiva.','Internet unavailable. Local map active.');return;}
+      if(!window.confirm(t('Le immagini online inviano al fornitore la zona visualizzata e l’indirizzo IP, non gli importi. Continuare?','Online imagery sends the visible area and IP address to the provider, not amounts. Continue?')))return;
+      satelliteEnabled=true;mode.textContent=t('Torna alla mappa locale','Return to local map');mode.setAttribute('aria-pressed','true');
       let visibleTiles=0;
-      const unavailable=()=>{if(!living)return;retry.hidden=false;mapMessage.textContent=t('Immagini satellitari non disponibili. I movimenti restano visibili.','Satellite imagery unavailable. Transactions remain visible.');};
+      const unavailable=()=>{if(!living||!satelliteEnabled)return;retry.hidden=false;mapMessage.textContent=t('Immagini satellitari non disponibili. I movimenti restano visibili.','Satellite imagery unavailable. Transactions remain visible.');};
       satellite=L.tileLayer(tileOrigin+'/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{maxNativeZoom:satelliteMaxZoom,maxZoom:satelliteMaxZoom,keepBuffer:1,updateWhenIdle:true,referrerPolicy:'no-referrer',className:'lsm-satellite-tiles'});
       satellite.on('tileloadstart',e=>e.tile.classList.add('lsm-tile'));
       satellite.on('loading',()=>{visibleTiles=0;retry.hidden=true;clearTimeout(tileTimer);tileTimer=setTimeout(()=>{if(!visibleTiles)unavailable();},6500);mapMessage.textContent=t('Caricamento immagini satellitari…','Loading satellite imagery…');});
       satellite.on('tileload',()=>{visibleTiles++;retry.hidden=true;clearTimeout(tileTimer);mapMessage.textContent='';});
       satellite.on('tileerror',()=>{if(!visibleTiles)unavailable();});
       satellite.on('load',()=>{if(!visibleTiles)unavailable();});
-      if(!startAtCity)fitPoints();
       satellite.addTo(map);
       roads=L.tileLayer(tileOrigin+'/wmts/1.0.0/overlay_bright_3857/default/g/{z}/{y}/{x}.png',{maxNativeZoom:satelliteMaxZoom,maxZoom:satelliteMaxZoom,keepBuffer:1,updateWhenIdle:true,referrerPolicy:'no-referrer',className:'lsm-road-tiles'}).addTo(map);
-      v.append(credit);
-      L.DomEvent.disableClickPropagation(credit);
-      map.on('moveend',renderMarkers);
-      installDesktopGestures();
-      if(globalThis.ResizeObserver){resizeObserver=new ResizeObserver(()=>{if(living&&v.clientWidth&&v.clientHeight)map?.invalidateSize({pan:false});});resizeObserver.observe(v);}
     }
+    const onOffline=()=>{if(living&&satelliteEnabled)disableSatellite();};
+    window.addEventListener('offline',onOffline);
     function draw(refit=false){
       if(!d.isConnected)return;
       const filtered=scopeRows().filter(({item})=>!cat.value||item.category===cat.value);
@@ -922,7 +943,7 @@
     for(const filter of [yearSelect,monthFilter.select,bankFilter.select])filter.addEventListener('change',()=>{closeList();citySearch.value='';hideSearch();searched=false;feedback.textContent='';refreshCategories();draw(true);});
     cat.addEventListener('change',()=>{closeList();citySearch.value='';hideSearch();searched=false;feedback.textContent='';draw(true);});
     d.addEventListener('cancel',e=>{if(reportOverlay){e.preventDefault();reportOverlay.querySelector('button').click();}else if(listMode){e.preventDefault();closeList(true);}});
-    d.addEventListener('close',()=>{living=false;clearTimeout(searchTimer);clearTimeout(tileTimer);resizeObserver?.disconnect();map?.remove();d.remove();mapDialog=null;if(!document.getElementById('bankDialogC')&&trigger?.isConnected)trigger.focus({preventScroll:true});});
+    d.addEventListener('close',()=>{living=false;window.removeEventListener('offline',onOffline);clearTimeout(searchTimer);clearTimeout(focusTimer);clearTimeout(tileTimer);resizeObserver?.disconnect();map?.remove();d.remove();mapDialog=null;if(!document.getElementById('bankDialogC')&&trigger?.isConnected)trigger.focus({preventScroll:true});});
     d.showModal();draw(true);bar.querySelector('button').focus();
     if(indexLoading){
       indexStatus.textContent=t('Caricamento elenco di città e Paesi…','Loading city and country index…');
