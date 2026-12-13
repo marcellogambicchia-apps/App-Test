@@ -41,7 +41,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "150e32be8dae7992bffe4527aa981aacfe35c77e5b705d94e3ef15c6a1940810",
+  "./index.html": "d5bfdba9d7b49dc9e9813a562ffe625a6c1bac58853442b684f4cff75f43cbb7",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -81,8 +81,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="1b902be4c3ca";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.10","it":["Cerca una città permette di digitare un luogo e scegliere anche città fuori dal vecchio elenco.","Il tasto Sono qui spiega quando non può usare la posizione."],"en":["Type a place to find cities beyond the former list.","The location button explains when it cannot use your location."]}
+const VERSION="db3809ecb799";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.11","it":["La finestra del movimento resta ferma su iPhone. Il modulo scorre solo in verticale."],"en":["The transaction editor stays in place. The form scrolls vertically only."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
