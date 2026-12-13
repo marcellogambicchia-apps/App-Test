@@ -20,9 +20,12 @@ if(strictCandidate){
   const old=html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1];
   if(!old||!hashes.length)throw Error('Missing CSP or inline scripts');
   const directive=old.match(/(?:^|;\s*)script-src\s+([^;]+)/)?.[1];
-  if(!directive||!directive.includes("'unsafe-inline'"))throw Error('Unexpected base CSP');
-  strictPolicy="script-src "+directive.replace(/\s*'unsafe-inline'/,'')+" "+hashes.join(' ')+"; script-src-attr 'none'";
-  console.log('CSP candidate:',hashes.length,'unique inline script hashes; no script unsafe-inline; original app untouched');
+  if(!directive)throw Error('Unexpected base CSP');
+  const sources=directive.split(/\s+/).filter(v=>v&&v!=="'unsafe-inline'"&&!/^'sha256-/.test(v));
+  const calculated="script-src "+[...sources,...hashes].join(' ');
+  if(!directive.includes("'unsafe-inline'")&&calculated!=="script-src "+directive)throw Error('Published CSP hashes do not match HTML');
+  strictPolicy=calculated+"; script-src-attr 'none'";
+  console.log('CSP audit:',hashes.length,'unique inline script hashes; no script unsafe-inline');
   console.log('HTML bytes:',Buffer.byteLength(html),'gzip bytes:',gzipSync(html).length);
   for(const name of ['vendor/pdf.mjs','vendor/pdf.worker.mjs','vendor/tesseract-core.wasm','vendor/tesseract-core.wasm.js','vendor/lang/ita.traineddata.gz','vendor/lang/eng.traineddata.gz']){
     console.log('Offline resource:',name,(await fs.stat(path.join(root,name))).size,'bytes');

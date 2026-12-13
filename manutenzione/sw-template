@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.5","it":["R13.5: allineamento versione, note di rilascio e generazione riproducibile della cache.","Collegamento alla CI per audit e controlli automatici. Collaudo IndexedDB ancora aperto."],"en":["R13.5: aligned version, release notes and reproducible cache generation.","CI audit and automated checks. IndexedDB browser validation still pending."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.6","it":["Protezione degli script con hash SHA-256, senza unsafe-inline per JavaScript.","Archivio e acquisizione offline invariati."],"en":["Script protection with SHA-256 hashes, without unsafe-inline for JavaScript.","Archive and offline import unchanged."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "6844b2713489ab20bb0d6260efd2884f6ccf6b422eaa886cdfbe9fe5a84c5cb5",
+  "./index.html": "791f693b5456be155e25ebb558ceb7e5057176a6c301467bc265b3b4f1188d19",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="8e5a8e881ae1";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.5","it":["R13.5: allineamento versione, note di rilascio e generazione riproducibile della cache.","Collegamento alla CI per audit e controlli automatici. Collaudo IndexedDB ancora aperto."],"en":["R13.5: aligned version, release notes and reproducible cache generation.","CI audit and automated checks. IndexedDB browser validation still pending."]}
+const VERSION="a71cd79ab547";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.6","it":["Protezione degli script con hash SHA-256, senza unsafe-inline per JavaScript.","Archivio e acquisizione offline invariati."],"en":["Script protection with SHA-256 hashes, without unsafe-inline for JavaScript.","Archive and offline import unchanged."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
