@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "7380d45da83a3a4074dd75675e609a17be6f78243139d6a9e02b1debfa9620ac",
+  "./index.html": "5b0260a1416b374f2b763b3ed873f754d7607b4cb95762cb8ea971dbef248985",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="18e3d24289f3";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R1: aggiornamento categorie con una sola scansione per menu; ordine e selezione invariati.","Candidata tecnica: collaudo generale e verifica Safari ancora necessari."],"en":["R1: one category scan per menu update, preserving order and selection.","Technical candidate: full regression and Safari testing still required."]}
+const VERSION="f36990d48c73";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R2: un solo caricamento Excel condiviso, recupero dopo errore; rimosse due funzioni private senza riferimenti.","Candidata tecnica: collaudo generale e verifica Safari ancora necessari."],"en":["R2: one shared Excel loader with retry after errors; removed two unreferenced private functions.","Technical candidate: full regression and Safari testing still required."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
