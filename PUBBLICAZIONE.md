@@ -18,3 +18,6 @@ Base di consolidamento: ramo `1.2.9T-security-privacy`; non pubblicare sul repos
 
 ### R1 — categorie
 Ridotte da due a una le scansioni per aggiornare ciascun menu Entrate/Uscite; insieme Set per le icone senza alterare ordine o selezione. Verificati 576 casi sintetici di equivalenza e 73 blocchi script con parser V8 (non WebKit). Test ripetibile: `node manutenzione/test-consolidamento-categorie.mjs`. Nessuna rimozione di moduli P.I.A. o dipendenze condivise. Il peso HTML non diminuisce in modo significativo; la priorità e' evitare regressioni.
+
+### R2 — caricamento Excel e codice privato
+Caricamento Excel locale condiviso fra richieste contemporanee; rimozione dello script fallito e nuovo tentativo possibile. Rimosse due funzioni private senza riferimenti (`bump`, `unb64`), lasciando intatte le API di archivio e backup. 49 controlli sintetici del loader e 73 blocchi script analizzati con V8. Test: `node manutenzione/test-consolidamento-excel.mjs`. Le librerie QR sono ancora richieste da due moduli di condivisione; PDF, OCR e Excel vengono caricati su richiesta. Nessuna libreria o licenza rimossa. Peso HTML non ridotto significativamente. Collaudo Safari e importazioni reali ancora necessari.
