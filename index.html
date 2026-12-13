@@ -21,7 +21,7 @@ Object.defineProperty(window,'LannaAppTestStorageKeys',{value:()=>keys().map(k=>
 <script id="lanna-app-test-storage-guard">if(!window.LannaAppTestIsolated){document.open();document.write("<h1>App Test: archivio isolato non disponibile</h1>");document.close();}</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="App Test">
-<meta name="lanna-web-release" content="18e3d24289f3">
+<meta name="lanna-web-release" content="f36990d48c73">
 <meta name="theme-color" content="#FFF3E8">
 <script id="lanna-ios-home-navigation">
 if (navigator.standalone === true && /\biPhone\b/.test(navigator.userAgent) &&
@@ -2964,7 +2964,6 @@ function stageVerifiedKeys(entries){
 async function switchPrimary(){if(autonomous)return;if(switching||fault||resetting||siriSuspended||!isIOS())return;const retiring=sqliteRaw!==null;if(!confirm(retiring?'Tornare a IndexedDB dopo verifica completa?':'Attivare SQLite come archivio principale? Conserva prima un backup esterno.'))return;switching=true;drawPrimary();let mutationStarted=false;try{if(!retiring&&window.LannaSQLiteMirror?.stopForPrimary)window.LannaSQLiteMirror.stopForPrimary();const keys=await backupKeys();if(!same(keys,localSnapshot()))throw Error('Archivio cambiato');if(retiring){if(await readSQLite()!==enc(keys))throw Error('SQLite diverso');mutationStarted=true;nativeSet.call(localStorage,OPT_OUT,'1');const result=await plugin().retireSQLitePrimary({expected:sqliteRaw});if(result?.retired!==true||await readSQLite()!==null)throw Error('Ritorno non verificato');sqliteRaw=null;nativeRemove.call(localStorage,SQLFLAG);}else{if(await readSQLite()!==null)throw Error('Archivio SQLite principale già presente');mutationStarted=true;nativeSet.call(localStorage,SQLFLAG,'1');await commitSQLite(keys);nativeRemove.call(localStorage,OPT_OUT);}drawPrimary();}catch(e){if(mutationStarted)faultScreen('Cambio archivio non verificato: '+e.message);else alert('Cambio archivio non eseguito: '+e.message);}finally{switching=false;drawPrimary();window.LannaSQLiteMirror?.refresh?.();}}
 function drawPrimary(){const b=document.getElementById('lannaPrimarySwitch'),s=document.getElementById('lannaPrimaryStatus'),c=document.getElementById('lannaPrimaryCheck');if(!b||!s||!c)return;const en=window.LannaLocale?.language()==='en',on=sqliteRaw!==null;b.hidden=autonomous||!isIOS();if(b.style)b.style.display=isIOS()&&!autonomous?'':'none';const detail=document.getElementById('lannaSQLiteDiagnosticsTitle');if(detail)detail.textContent=en?'Advanced archive diagnostics':'Diagnostica archivio avanzata';const diagnostics=document.getElementById('lannaSQLiteDiagnostics');if(diagnostics&&diagnostics.style)diagnostics.style.display=isIOS()&&!on?'':'none';c.hidden=!isIOS();if(c.style)c.style.display=isIOS()?'':'none';b.disabled=switching||fault;c.disabled=switching||fault;b.textContent=on?(en?'Return to IndexedDB':'Ritorna a IndexedDB'):(en?'Enable SQLite primary':'Attiva SQLite principale');c.textContent=en?'Check primary archive':'Verifica archivio principale';s.textContent=autonomous?(legacyRemoved?(en?'SQLite · single archive':'SQLite · unico archivio'):(en?'Autonomous SQLite · legacy copy retained':'SQLite autonomo · vecchia copia conservata')):on?(en?'SQLite primary · IndexedDB compatibility copy':'SQLite principale · copia IndexedDB di compatibilità'):(en?'IndexedDB remains primary':'IndexedDB resta principale');if(on&&(needsSave||busy||restoring))s.textContent=en?'SQLite commit pending…':'Salvataggio SQLite in attesa di verifica…';if(fault)s.textContent=en?'Archive blocked: verification failed':'Archivio bloccato: verifica non riuscita';}
 function initPrimary(){const b=document.getElementById('lannaPrimarySwitch'),c=document.getElementById('lannaPrimaryCheck');if(b)b.onclick=switchPrimary;if(c)c.onclick=async()=>{if(sqliteRaw===null){alert(window.LannaLocale?.language()==='en'?'SQLite primary is not active. Migration not verified.':'SQLite principale non attivo. Migrazione non verificata.');return;}try{const keys=await backupKeys();const en=window.LannaLocale?.language()==='en';if(autonomous){const result=await verifySQLiteOnlyTest();alert((en?'SQLite directly verified: ':'SQLite verificato direttamente: ')+result.count+' '+(en?'keys':'chiavi'));return;}const report=await plugin().readSQLitePrimary();if(report?.present!==true||report.snapshot!==enc(keys))throw Error('SQLite cambiato');const v=report.schemaVersion;alert((en?'SQLite and IndexedDB match: '+Object.keys(keys).length+' keys.':'Archivio SQLite e copia IndexedDB identici: '+Object.keys(keys).length+' chiavi.')+'\n'+(en?'SQLite schema: ':'Schema SQLite: ')+(Number.isInteger(v)?v:'?')+'\n'+(v===3?(en?'C.2 migration verified':'Migrazione C.2 verificata'):(en?'C.2 migration not verified':'Migrazione C.2 non verificata')));}catch(_){alert('Archivio non verificato.');}};drawPrimary();window.addEventListener('lanna:language-changed',drawPrimary);}
-function bump(){const n=Number(localStorage.getItem(REV)||0)+1;nativeSet.call(localStorage,REV,String(n));queue()}
 function queue(){if(resetting||!window.LannaDBPrimary)return;needsSave=true;clearTimeout(timer);timer=setTimeout(()=>flush().catch(console.error),40);window.dispatchEvent(new Event('lanna:primary-pending'));if(sqliteRaw!==null)drawPrimary()}
 async function flush(){if(fault||restoring)throw Error('Archivio bloccato durante ripristino');if(resetting)throw Error('Azzeramento in corso');if(busy){pending=true;while(busy)await new Promise(r=>setTimeout(r,15));if(needsSave)return flush();return}busy=true;let committed=false,failed=false;try{do{pending=false;if(!needsSave)break;needsSave=false;const keys=localSnapshot(),rev=Number(localStorage.getItem(REV)||0);if(!valid(keys)||!validArchiveRevision(rev))throw Error('Archivio finanziario o revisione non valida');if(sqliteRaw!==null)await commitSQLite(keys);if(autonomous){await markCommitted(sqliteRaw,rev);}else{await put(keys,rev);const record=await get();if(!record||record.revision!==rev||!same(record.keys,keys))throw Error('Verifica IndexedDB fallita');}committed=true;if(Number(localStorage.getItem(REV)||0)!==rev){needsSave=true;pending=true} }while(pending||needsSave);status(autonomous?'SQLite autonomo · salvataggio verificato':sqliteRaw!==null?'SQLite principale · IndexedDB verificato':'IndexedDB principale · copia di compatibilità attiva')}catch(e){failed=true;needsSave=true;status('ATTENZIONE: salvataggio archivio non riuscito: '+e.message);faultScreen((sqliteRaw===null?'Salvataggio IndexedDB non verificato: ':autonomous?'Salvataggio SQLite non verificato: ':'Salvataggio SQLite/IndexedDB non verificato: ')+e.message);console.error(autonomous?'Lanna SQLite':'Lanna legacy archive',e);throw e}finally{busy=false;if(sqliteRaw!==null)drawPrimary();if(failed||committed)window.dispatchEvent(new Event(failed?'lanna:primary-failed':'lanna:primary-committed'));}}
 async function backupKeys(){
@@ -16661,15 +16660,30 @@ window.LannaE71.seed={"version":"E71-d0a4bd5ce775b18a","categories":[{"name":"Ca
     }
     return total;
   }
+  var xlsxLibraryLoadR2 = null;
   function loadXlsxLibrary() {
-    return new Promise(function(resolve, reject) {
-      if (window.XLSX) { resolve(window.XLSX); return; }
-      var script = document.createElement('script');
-      script.src = './vendor/xlsx.full.min.js';
-      script.onload = function() { window.XLSX ? resolve(window.XLSX) : reject(new Error('Libreria Excel non disponibile')); };
-      script.onerror = function() { reject(new Error('Libreria Excel locale mancante: vendor/xlsx.full.min.js')); };
-      document.head.appendChild(script);
-    });
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    if (!xlsxLibraryLoadR2) {
+      xlsxLibraryLoadR2 = new Promise(function(resolve, reject) {
+        var script = document.createElement('script');
+        script.src = './vendor/xlsx.full.min.js';
+        function fail(message) {
+          script.onload = script.onerror = null;
+          script.remove();
+          reject(new Error(message));
+        }
+        script.onload = function() {
+          if (!window.XLSX) { fail('Libreria Excel non disponibile'); return; }
+          script.onload = script.onerror = null;
+          resolve(window.XLSX);
+        };
+        script.onerror = function() { fail('Libreria Excel locale mancante: vendor/xlsx.full.min.js'); };
+        try { document.head.appendChild(script); }
+        catch (error) { fail('Libreria Excel non disponibile'); }
+      }).then(function(lib) { xlsxLibraryLoadR2 = null; return lib; },
+        function(error) { xlsxLibraryLoadR2 = null; throw error; });
+    }
+    return xlsxLibraryLoadR2;
   }
   function bankNorm(v) {
     return String(v == null ? '' : v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[_\-./]+/g,' ').replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
@@ -20673,7 +20687,6 @@ document.addEventListener('click',e=>{var b=e.target.closest('[data-calendar-rem
 async function collect(){var keys=await window.walletProBackup22.exportKeys();return {format:'walletpro-encrypted-backup',version:2,createdAt:new Date().toISOString(),keys:keys}}
 function bytes(a){return Array.from(a)}
 function b64(a){var s='';a.forEach(function(x){s+=String.fromCharCode(x)});return btoa(s)}
-function unb64(s){return Uint8Array.from(atob(s),function(x){return x.charCodeAt(0)})}
 async function derive(pass,salt,iterations){var base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:iterations,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 function download(name,data){var u=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));var a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000)}
 // iOS Safari/PWA may block a programmatic download after asynchronous PBKDF2 encryption.
