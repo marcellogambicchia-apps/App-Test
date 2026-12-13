@@ -2,12 +2,32 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
+import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
 import {chromium, webkit} from 'playwright';
 import {root} from './file-pubblici.mjs';
 
 const PREFIX='lanna-app-test-v1:', MAIN='lamiabp_pro_data_v1', DB='LannaAppTestArchivioLocaleV1';
 const seed={monthly:{},expenses:[{date:'2025-01-01',amount:3,desc:'PREESISTENTE',category:'Altro'}],events:[],recurring:[],incomeRecurring:[],bankImportKeys:[],bankIncomeEntries:[],incomeCategories:[],payslips:[]};
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.wasm':'application/wasm','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.mp4':'video/mp4'};
+// Candidate only: exercise the real app with a second, more restrictive policy.
+const strictCandidate=process.env.LANNA_STRICT_CSP==='1';
+let strictPolicy='';
+if(strictCandidate){
+  const html=(await fs.readFile(path.join(root,'index.html'),'utf8')).replace(/\r\n?/g,'\n');
+  const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(m=>!(/\bsrc\s*=/i.test(m[1]))&&m[2].trim());
+  const hashes=[...new Set(scripts.map(m=>"'sha256-"+createHash('sha256').update(m[2]).digest('base64')+"'"))];
+  const old=html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1];
+  if(!old||!hashes.length)throw Error('Missing CSP or inline scripts');
+  const directive=old.match(/(?:^|;\s*)script-src\s+([^;]+)/)?.[1];
+  if(!directive||!directive.includes("'unsafe-inline'"))throw Error('Unexpected base CSP');
+  strictPolicy="script-src "+directive.replace(/\s*'unsafe-inline'/,'')+" "+hashes.join(' ')+"; script-src-attr 'none'";
+  console.log('CSP candidate:',hashes.length,'unique inline script hashes; no script unsafe-inline; original app untouched');
+  console.log('HTML bytes:',Buffer.byteLength(html),'gzip bytes:',gzipSync(html).length);
+  for(const name of ['vendor/pdf.mjs','vendor/pdf.worker.mjs','vendor/tesseract-core.wasm','vendor/tesseract-core.wasm.js','vendor/lang/ita.traineddata.gz','vendor/lang/eng.traineddata.gz']){
+    console.log('Offline resource:',name,(await fs.stat(path.join(root,name))).size,'bytes');
+  }
+}
 const server=http.createServer(async(req,res)=>{
   try{
     const url=new URL(req.url,'http://localhost');
@@ -18,6 +38,7 @@ const server=http.createServer(async(req,res)=>{
     if(!filename.startsWith(path.resolve(root)+path.sep)){res.writeHead(403).end();return;}
     const bytes=await fs.readFile(filename);
     res.setHeader('content-type',types[path.extname(filename)]||'application/octet-stream');
+    if(strictCandidate&&relative==='index.html')res.setHeader('content-security-policy',strictPolicy);
     res.end(bytes);
   }catch{res.writeHead(404).end();}
 });
@@ -33,6 +54,7 @@ async function boot(page){
   await poll(page,()=>!!window.LannaDBPrimary?.canWrite||!!document.querySelector('#lannaPrimaryFault'));
   const fault=await page.locator('#lannaPrimaryFault').textContent({timeout:1000}).catch(()=>null);
   assert.equal(fault,null,'Startup fault: '+fault);
+  if(strictCandidate)assert.deepEqual(await page.evaluate(()=>window.__lannaCspScriptViolations),[],'Script CSP violations at boot');
   await page.evaluate(async()=>{await window.LannaDBPrimary.flush();if(!await window.LannaDBPrimary.check())throw Error('archive not verified');});
 }
 async function live(page){
@@ -54,6 +76,12 @@ async function stages(page){
 async function scenario(engine,name){
   const browser=await engine.launch({headless:true});
   const context=await browser.newContext({serviceWorkers:'block'});
+  if(strictCandidate)await context.addInitScript(()=>{
+    window.__lannaCspScriptViolations=[];
+    document.addEventListener('securitypolicyviolation',e=>{
+      if(e.effectiveDirective.startsWith('script-src'))window.__lannaCspScriptViolations.push({directive:e.effectiveDirective,blocked:e.blockedURI,sample:e.sample});
+    });
+  });
   try{
     let page=await context.newPage();await page.goto(origin+'/seed');
     await page.evaluate(({PREFIX,MAIN,seed})=>{localStorage.setItem(PREFIX+MAIN,JSON.stringify(seed));localStorage.setItem('unrelated-app-key','KEEP');},{PREFIX,MAIN,seed});
@@ -98,6 +126,11 @@ async function scenario(engine,name){
     assert.equal((await stages(page)).length,0);
     assert.equal((await live(page)).keys[MAIN],before.keys[MAIN]);
     console.log(name,'interrupted staging recovery PASS');
+    if(strictCandidate){
+      const violations=await page.evaluate(()=>window.__lannaCspScriptViolations);
+      assert.deepEqual(violations,[],'Script CSP violations on recovery');
+      console.log(name,'strict script CSP candidate PASS (archive API scope)');
+    }
   }finally{await context.close();await browser.close();}
 }
 try{for(const [engine,name] of [[chromium,'Chromium'],[webkit,'WebKit']])await scenario(engine,name);}
