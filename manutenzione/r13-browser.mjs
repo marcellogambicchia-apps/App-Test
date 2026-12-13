@@ -10,9 +10,8 @@ import {root} from './file-pubblici.mjs';
 const PREFIX='lanna-app-test-v1:', MAIN='lamiabp_pro_data_v1', DB='LannaAppTestArchivioLocaleV1';
 const seed={monthly:{},expenses:[{date:'2025-01-01',amount:3,desc:'PREESISTENTE',category:'Altro'}],events:[],recurring:[],incomeRecurring:[],bankImportKeys:[],bankIncomeEntries:[],incomeCategories:[],payslips:[]};
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.wasm':'application/wasm','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.mp4':'video/mp4'};
-// Candidate only: exercise the real app with a second, more restrictive policy.
+// Verify the real published meta CSP, with no second HTTP policy.
 const strictCandidate=process.env.LANNA_STRICT_CSP==='1';
-let strictPolicy='';
 if(strictCandidate){
   const html=(await fs.readFile(path.join(root,'index.html'),'utf8')).replace(/\r\n?/g,'\n');
   const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(m=>!(/\bsrc\s*=/i.test(m[1]))&&m[2].trim());
@@ -23,8 +22,7 @@ if(strictCandidate){
   if(!directive)throw Error('Unexpected base CSP');
   const sources=directive.split(/\s+/).filter(v=>v&&v!=="'unsafe-inline'"&&!/^'sha256-/.test(v));
   const calculated="script-src "+[...sources,...hashes].join(' ');
-  if(!directive.includes("'unsafe-inline'")&&calculated!=="script-src "+directive)throw Error('Published CSP hashes do not match HTML');
-  strictPolicy=calculated+"; script-src-attr 'none'";
+  if(directive.includes("'unsafe-inline'")||calculated!=="script-src "+directive||!old.includes("script-src-attr 'none'"))throw Error('Published CSP hashes do not match HTML');
   console.log('CSP audit:',hashes.length,'unique inline script hashes; no script unsafe-inline');
   console.log('HTML bytes:',Buffer.byteLength(html),'gzip bytes:',gzipSync(html).length);
   for(const name of ['vendor/pdf.mjs','vendor/pdf.worker.mjs','vendor/tesseract-core.wasm','vendor/tesseract-core.wasm.js','vendor/lang/ita.traineddata.gz','vendor/lang/eng.traineddata.gz']){
@@ -41,7 +39,6 @@ const server=http.createServer(async(req,res)=>{
     if(!filename.startsWith(path.resolve(root)+path.sep)){res.writeHead(403).end();return;}
     const bytes=await fs.readFile(filename);
     res.setHeader('content-type',types[path.extname(filename)]||'application/octet-stream');
-    if(strictCandidate&&relative==='index.html')res.setHeader('content-security-policy',strictPolicy);
     res.end(bytes);
   }catch{res.writeHead(404).end();}
 });
@@ -132,7 +129,10 @@ async function scenario(engine,name){
     if(strictCandidate){
       const violations=await page.evaluate(()=>window.__lannaCspScriptViolations);
       assert.deepEqual(violations,[],'Script CSP violations on recovery');
-      console.log(name,'strict script CSP candidate PASS (archive API scope)');
+      await page.evaluate(()=>{const el=document.createElement('script');el.textContent='window.__lannaUnauthorizedScriptRan=true';document.head.appendChild(el);});
+      await poll(page,()=>window.__lannaCspScriptViolations.some(v=>v.blocked==='inline'));
+      assert.equal(await page.evaluate(()=>window.__lannaUnauthorizedScriptRan),undefined);
+      console.log(name,'published script CSP PASS (archive API and unapproved inline rejection)');
     }
   }finally{await context.close();await browser.close();}
 }
