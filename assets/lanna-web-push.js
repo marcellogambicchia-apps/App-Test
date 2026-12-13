@@ -101,10 +101,10 @@
   try{welcomeShown=localStorage.getItem(welcomeKey)==='1';}catch(_){}
   function paint(){
    caption.textContent=t('Notifiche sul dispositivo','Notifications on this device');
-   help.textContent=t('Ricevi i messaggi del Team Lanna. Nessun movimento o saldo viene inviato a OneSignal.','Receive messages from the Lanna team. No transactions or balances are sent to OneSignal.');
+   help.textContent=t('Le notifiche remote, se configurate e attivate, comunicano con OneSignal (IP, identificativi e token del dispositivo). Non richiedono movimenti o saldi.','Remote notifications, if configured and enabled, communicate with OneSignal (IP, device identifiers and tokens). Transactions and balances are not required.');
    toggle.checked=!!(supported&&registered());
    toggle.disabled=!configured||(appleMobile&&!standalone)||!supported||checking||busy||welcomePending&&!registered()&&phase!=='error'||phase==='wallet'||phase==='restart';
-   if(!configured)status.textContent=t('OneSignal non è ancora configurato per Lanna.','OneSignal is not configured for Lanna yet.');
+   if(!configured)status.textContent=t('OneSignal remoto non configurato per App Test. Puoi provare la notifica locale.','Remote OneSignal is not configured for App Test. You can try the local notification.');
    else if(appleMobile&&!standalone)status.textContent=t('Aggiungi Lanna alla schermata Home, poi aprila da lì.','Add Lanna to your Home Screen, then open it from there.');
    else if(!supported)status.textContent=t('Questo browser non supporta le notifiche web.','This browser does not support web push.');
    else if(phase==='wallet')status.textContent=t('Questo profilo usa già un’altra app OneSignal. Usa un profilo separato per Lanna, senza cancellare i dati.','This profile already uses another OneSignal app. Use a separate profile for Lanna without clearing its data.');

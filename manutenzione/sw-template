@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R9: QR famiglia con scadenza verificata, indirizzi ICE locali e controlli sul canale.","Verifiche privacy, limiti PIN e OneSignal documentati. Collaudo reale ancora necessario."],"en":["R9: family QR expiry, local ICE addresses and channel checks.","Privacy review and PIN/OneSignal limitations documented. Device testing still required."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R10: blocco PIN tra schede, associazione protetta da verifiche concorrenti e privacy notifiche.","Candidata tecnica: regressione automatica e guida al collaudo. Nessun deploy stabile."],"en":["R10: cross-tab PIN lock, concurrent pairing proof protection and push privacy.","Technical candidate: automated regression and device test guide. No stable deployment."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

@@ -4,7 +4,7 @@ export async function createPairChannel({room,offerSdp,answerSdp,store,expected=
  if(typeof send!=='function'||typeof onPayload!=='function')throw Error('missing-channel');
  const session=await bindQrTranscript({room,offerSdp,answerSdp});
  const verifier=createQrProof({store,session,expected});
- let finish, timer, started=false, closed=false, peer='', remoteReady=false, valid=false, replying=false;
+ let finish, timer, started=false, closed=false, peer='', remoteReady=false, valid=false, replying=false, verifying=false;
  const ready=new Promise(r=>{finish=r;});
  const frame=(kind,data)=>send({protocol:pairProtocol,kind,data});
  function close(){
@@ -15,7 +15,7 @@ export async function createPairChannel({room,offerSdp,answerSdp,store,expected=
  }
  function deny(){
   if(closed)return;
-  try{frame('refused',null);}finally{close();}
+  try{frame('refused',null);}catch{}finally{close();}
  }
  function mark(){
   if(closed||!peer||!remoteReady)return;
@@ -38,8 +38,9 @@ export async function createPairChannel({room,offerSdp,answerSdp,store,expected=
    frame('proof',reply);return;
   }
   if(packet.kind==='proof'){
-   if(!started||peer)return;
-   peer=await verifier.verify(packet.data);
+   if(!started||peer||verifying)return;
+   verifying=true;
+   try{peer=await verifier.verify(packet.data);}finally{verifying=false;}
    if(closed)return;
    if(!peer){deny();return;}
    frame('verified',session);mark();return;

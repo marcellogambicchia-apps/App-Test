@@ -1,6 +1,29 @@
-# Lanna Web 1.1.3T – App Test
-Ambiente di prova, separato da Lanna Web ufficiale e da Wallet PRO. Non pubblicare su Pages.
-La mappa in Movimenti mostra soltanto luoghi associati a spese; suggerimenti e salvataggio sono locali.
-Per simulare un conflitto Wallet PRO, apri l'anteprima privata con `?lannaPushTest=wallet` e vai in Opzioni → Notifiche.
-Le notifiche simulate non raggiungono dispositivi reali e non cambiano iscrizioni esistenti.
-Non è impostato un servizio di invio di prova o una chiave OneSignal di produzione.
+# App Test — Lanna 1.3.0T R10
+
+Candidata tecnica al collaudo. Non è la versione stabile e non va distribuita agli utenti finali. Ramo `1.3.0T-consolidamento`. La CI esegue verifiche senza pubblicare.
+
+## Preparazione
+- Usare un'anteprima HTTPS privata su un origin o profilo browser separato da Lanna e Wallet-PRO.
+- Usare esclusivamente dati sintetici. Le chiavi separate non costituiscono una barriera di sicurezza sullo stesso origin.
+- Conservare backup cifrati esterni delle installazioni reali; non cancellare l'archivio né disinstallare l'app stabile.
+- Su iPhone/iPad provare sia Safari sia la PWA aggiunta alla schermata Home; su Mac provare Safari. Prima apertura online, poi modalità aereo.
+
+## Checklist collaudo fisico (da completare)
+- [ ] Avvio, logo e versione; rientro dalla sospensione senza schermo bianco o zoom automatico.
+- [ ] PIN attivo/disattivo, PIN errato, cambio PIN, recupero, due schede, blocco dopo ritorno in primo piano. Il PIN non cifra l'archivio.
+- [ ] Movimenti entrata/uscita, modifica, cancellazione e ricerca; confronto saldi e totali prima e dopo riavvio.
+- [ ] Banca singola, più banche, conto senza movimenti, totale; filtri coerenti in dashboard, grafici, widget e P.I.A.
+- [ ] P.I.A.: stipendio per anno, storico, confronto, andamenti e formule multibanca, salvataggio widget; nessuna perdita di apprendimenti.
+- [ ] Importazioni PDF, Excel, CSV, OCR in locale; anteprima, duplicati, bollette e cedolini. Provare file invalidi e grandi.
+- [ ] Backup JSON e cifrato: esportazione, ripristino, password errata, archivio precedente preservato se errore.
+- [ ] Mappa offline, immagini online solo su consenso, permesso posizione rifiutato, report PDF senza dati sovrapposti.
+- [ ] Conto condiviso: due telefoni con R10, QR nuovo, invito scaduto, rifiuto della ricezione, scambio delle sole banche selezionate, revoca e disconnessione. Nessun cambio ai conti privati.
+- [ ] Tastiera in chat, rotazione, modalità chiara/scura, navigazione rapida, uso ripetuto e memoria.
+- [ ] Notifica locale con permesso negato/concesso; nessuna iscrizione OneSignal di produzione. Le notifiche remote sono da provare solo con configurazione test dedicata.
+- [ ] Aggiornamento offline con bozza aperta, riavvio e cache verificata; nessun azzeramento dell'archivio.
+
+## Test automatici
+`node manutenzione/aggiorna-cache.mjs --check` e `node manutenzione/audit-consolidamento.mjs`, poi tutti i file `manutenzione/test-*.mjs`. Risultati nella scheda Actions di App-Test. Nessun deploy automatico.
+
+## Condizioni per la promozione
+Tutte le prove fisiche critiche superate, archivi invariati, revisione finale degli advisory e dei punti DOM dinamici. La CSP consente ancora script inline. Il PIN è solo un blocco di interfaccia. Non dichiarare cifratura dell'archivio né assenza di vulnerabilità.

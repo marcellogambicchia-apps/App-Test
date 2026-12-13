@@ -14,7 +14,7 @@ const HASH=Object.freeze({
   "./assets/lanna-sync-archive-boundary.mjs": "b46b0e2759aaad94018f7b5309791b1a5a090b05bc81dd9cadefb7fd294e3c30",
   "./assets/lanna-sync-browser-rounds.mjs": "a13ec83a7f3f74a8461b404c61e4e2aede8b6fa36a0fb25fe572fa3392d6af50",
   "./assets/lanna-sync-delta-engine.mjs": "5e67ea6b16d7d479368026034b6c06f75bcb21f4b7266f8c3de716de1911807c",
-  "./assets/lanna-sync-pair-channel.mjs": "31d5a0664e6822c343c8c752c3a8ffe8d48706bc81c3f83f877a78df370ea529",
+  "./assets/lanna-sync-pair-channel.mjs": "92d3ee10a16303b3e8898b8ae3ce7ddc2c308fd919377bb9aaf6e88d5e0b39b8",
   "./assets/lanna-sync-qr-auth.mjs": "0cdf6cda45b98d8eea481b9775f0b1d39620cd88816f1f6fa9afb98f59cf25a6",
   "./assets/lanna-sync-real-receipt.mjs": "1aefb977de6de9fc3b5a83496dbd94c1cdd5751f46537c39a647b97d2d65fc5c",
   "./assets/lanna-sync-review.mjs": "1127b626e866910d685163219fc4f784f6428f117cd52a97dc25dfe30aa6d7a7",
@@ -26,8 +26,8 @@ const HASH=Object.freeze({
   "./assets/lanna-trial-profile.mjs": "023f9688b4ea8701b6092d7ea432600dcba7ad9d226df4f9714080e522ad03fb",
   "./assets/lanna-web-pin-core.mjs": "d9c469345730cb40be364708c23254488b4c45b5262069b9cb0f5134a65e18c7",
   "./assets/lanna-web-pin.css": "2d4815ba5a7a0409cfef6b19ae04e4bcb11fa7512b7ac3d36ab09cd7aaae3177",
-  "./assets/lanna-web-pin.mjs": "9261ac6901c44e45bd74ae63243593e7fa1cf236f1d63ead6b44093e20947fa8",
-  "./assets/lanna-web-push.js": "96bb27e6e2f26471f3fd09546b90a3f592e41fbd6295856e3a38648be074aae6",
+  "./assets/lanna-web-pin.mjs": "2d9772927e110e029b847288d88377a4804b1ef3970d4d51cd4a6b756fffab6c",
+  "./assets/lanna-web-push.js": "365399cfd6a80b0c09c33176da98c7dc66c4a48556199458669c34a8d265ce3a",
   "./assets/lanna-web.js": "a337e8c83da6b2cd3800beb049db5862abcb70ce15629092b4132a2107ae753f",
   "./assets/lanna-welcome-profile.mjs": "f51b9c61876782b4037da6ea6e72b37b2267345211e6a59eb06406fa550324e8",
   "./assets/lanna-wifi-lab.css": "4b9721620e314c0f61f92ddc7c9e2aaeaff599607806b948230368d5bcdc125c",
@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "9474c920133720f1c836c7a42b1c2fcb184492c7bbfa8b10cbeb3a567d982c3e",
+  "./index.html": "ed1a2bbcea5e80048bbe8236de62feb70322fe0be7fe04af1f6d2a0cab0b6712",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="1cb3d03109f9";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R9: QR famiglia con scadenza verificata, indirizzi ICE locali e controlli sul canale.","Verifiche privacy, limiti PIN e OneSignal documentati. Collaudo reale ancora necessario."],"en":["R9: family QR expiry, local ICE addresses and channel checks.","Privacy review and PIN/OneSignal limitations documented. Device testing still required."]}
+const VERSION="5667013e2323";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R10: blocco PIN tra schede, associazione protetta da verifiche concorrenti e privacy notifiche.","Candidata tecnica: regressione automatica e guida al collaudo. Nessun deploy stabile."],"en":["R10: cross-tab PIN lock, concurrent pairing proof protection and push privacy.","Technical candidate: automated regression and device test guide. No stable deployment."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
