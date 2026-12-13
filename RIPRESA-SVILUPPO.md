@@ -68,3 +68,7 @@ Dire soltanto: «Riprendi Lanna App-Test dal file RIPRESA-SVILUPPO.md su GitHub 
 - Rimosso il duplicato WASM nell'OCR soltanto dopo confronto byte per byte; estratto senza modifiche il logo dall'HTML. Release `98f55620bf13`; 80 risorse precache, 111 controlli sintattici. Versione visibile 1.3.0T R13.7.
 - Collaudo candidato: GitHub Actions run 49123295151. Il test di PDF e OCR ferma il server locale e controlla che una risorsa non in cache non risponda; PDF, OCR e logo devono restare disponibili. Il workflow successivo testa i file effettivamente pubblicati nel repository. Questo non è un test su iPhone fisico.
 - Nessun reset dati o cambio di URL. Versione stabile Lanna e configurazione OneSignal di produzione non modificate.
+
+## R13.8 — Andamento stipendio
+- La richiesta generale in P.I.A. unisce gli accrediti della categoria Stipendio e il netto dei cedolini non rappresentati da un accredito dello stesso mese e importo. Le metriche del cedolino restano separate. La vista di una banca esclude i documenti non associati; le richieste esplicite a movimenti o cedolini mantengono le rispettive fonti.
+- Verificati: regressione mirata, tutti i 20 script di regressione, audit (111 controlli), cache riproducibile e domanda reale in Chromium con archivio di prova. Nessuna modifica allo schema o all'archivio. Lanna stabile non inclusa. Verifiche iPhone fisico e pubblicazione non implicite in questi esiti.
