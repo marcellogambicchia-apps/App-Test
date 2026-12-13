@@ -17,7 +17,7 @@ const template = read('manutenzione/sw-template');
 const lines = [...template.matchAll(/^\/\/ LANNA_RELEASE_NOTES ([^\r\n]{1,2048})$/gm)];
 if (lines.length !== 1) throw new Error('Il template deve avere esattamente una riga di note di rilascio');
 const notes = JSON.parse(lines[0][1]);
-const visible = original.match(/class="lanna-header-version" aria-label="(\d+\.\d+\.\d+T?)"/)?.[1];
+const visible = original.match(/class="lanna-header-version" aria-label="(\d+\.\d+\.\d+T?(?: R\d+(?:\.\d+)*)?)"/)?.[1];
 if (!visible || notes.version !== visible || !['it','en'].every(l => Array.isArray(notes[l]) && notes[l].length <= 3 && notes[l].every(v => typeof v === 'string' && v.trim() && v.length <= 160))) {
   throw new Error('Note di rilascio non valide per la versione visibile');
 }
