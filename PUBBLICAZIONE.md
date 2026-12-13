@@ -31,3 +31,7 @@ Aggregazione ultimo valore senza ordinamento dell'intero archivio; media pondera
 
 ### R5 — multibanca
 Per grafici finanziari e andamenti di movimenti, conservare l’identificativo del conto anche con zero dati; nessuna sostituzione automatica del conto eliminato. Anteprime P.I.A. senza conto esplicito mantengono il totale in presenza di più banche; gli andamenti finanziari espongono la capsula di selezione e la Dashboard eredita il conto. I dati documentali (cedolini, consumi, TFR) restano separati e non sono attribuiti a banche senza collegamento. Il widget dei grafici eredita il conto. Test: `node manutenzione/test-consolidamento-multibanca.mjs`. Collaudo Safari, flussi testuali avanzati e widget formula ancora necessari. Nessuna modifica alle chiavi di archivio o alla versione stabile.
+
+
+### R6 — P.I.A. e formule multibanca
+Riconoscimento dei nomi dei conti configurati e perimetro mantenuto nelle continuazioni riconosciute. Analisi avanzate e formule usano i conti selezionati; rimosso il cambio automatico del conto durante il ridisegno dei widget. Grafici con stessa categoria e periodo possono essere salvati separatamente per conto. Test: `node manutenzione/test-consolidamento-pia-banche.mjs`. Collaudo dei flussi chat e interfaccia su Safari ancora necessario; nessuna modifica alle chiavi o ai dati finanziari.
