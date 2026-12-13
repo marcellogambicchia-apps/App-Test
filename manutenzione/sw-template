@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.2.8T","it":["Archivio: verifica delle revisioni e della struttura prima dei salvataggi.","Ripristino locale: verifica della copia recuperata e protezione in caso di errore o spazio insufficiente."],"en":["Archive: revision and structure checks before saving.","Local restore: verify recovered data and protect against errors or insufficient space."]}
+// LANNA_RELEASE_NOTES {"version":"1.2.9T","it":["Excel: limiti sugli intervalli prima della conversione, senza importazioni parziali.","Privacy: nessun referrer inviato alle risorse esterne; escaping HTML rinforzato."],"en":["Excel: range limits before conversion, with no silent truncation.","Privacy: no referrer sent to external resources; strengthened HTML escaping."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
