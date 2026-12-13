@@ -21,7 +21,7 @@ Object.defineProperty(window,'LannaAppTestStorageKeys',{value:()=>keys().map(k=>
 <script id="lanna-app-test-storage-guard">if(!window.LannaAppTestIsolated){document.open();document.write("<h1>App Test: archivio isolato non disponibile</h1>");document.close();}</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="App Test">
-<meta name="lanna-web-release" content="5667013e2323">
+<meta name="lanna-web-release" content="bfa534fe6cd9">
 <meta name="theme-color" content="#FFF3E8">
 <script id="lanna-ios-home-navigation">
 if (navigator.standalone === true && /\biPhone\b/.test(navigator.userAgent) &&
@@ -2953,7 +2953,9 @@ function stageVerifiedKeys(entries){
  window.walletProBackup22.validateKeys(target);
  if(sqliteRaw!==null&&new TextEncoder().encode(enc(target)).byteLength>32*1024*1024)throw Error('Archivio troppo grande');
  try{
-  for(const [key,value] of entries)nativeSet.call(localStorage,key,value);
+  // Apply shrinking values first: avoid a transient quota peak without deleting any keys.
+  const ordered=entries.slice().sort((a,b)=>(a[1].length-(old.get(a[0])?.length||0))-(b[1].length-(old.get(b[0])?.length||0)));
+  for(const [key,value] of ordered)if(old.get(key)!==value)nativeSet.call(localStorage,key,value);
   if(entries.some(([key,value])=>localStorage.getItem(key)!==value))throw Error('Cache di importazione non verificata');
   nativeSet.call(localStorage,REV,String(rev+1));
   if(localStorage.getItem(REV)!==String(rev+1))throw Error('Revisione del lotto non verificata');
@@ -2966,7 +2968,8 @@ function stageVerifiedKeys(entries){
    if(previousRev===null)nativeRemove.call(localStorage,REV);
    else nativeSet.call(localStorage,REV,previousRev);
    if([...old].some(([key,value])=>localStorage.getItem(key)!==value)||localStorage.getItem(REV)!==previousRev)throw Error('Rollback non verificato');
-  }catch(_){faultScreen('Cache di importazione non verificata.');}
+  }catch(_){faultScreen('Cache di importazione non verificata.');throw Error('Ripristino dell’archivio non verificato. Non ripetere l’acquisizione.');}
+  if(e?.name==='QuotaExceededError'||e?.code===22)throw Object.assign(Error(window.LannaLocale?.language?.()==='en'?'Browser storage limit reached. The previous archive was restored. Do not retry until storage is checked.':'Limite di memoria del browser raggiunto. Archivio precedente ripristinato. Non ripetere l’acquisizione prima di verificare lo spazio.'),{name:'QuotaExceededError',cause:e});
   throw e;
  }
  queue();
@@ -12340,7 +12343,7 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
     if(!host)return;
     const tr=bankTextC, undo=window.LannaImportUndoV1;
     const label=()=>tr('Annulla ultima importazione','Undo last import');
-    const panel=document.createElement('div');panel.className='lanna-document-sheet';panel.setAttribute('aria-live','polite');panel.hidden=true;
+    const panel=document.createElement('div');panel.className='lanna-document-sheet lanna-import-undo-panel';panel.setAttribute('aria-live','polite');panel.hidden=true;
     const action=universalButton(label(),null,()=>{panel.hidden=false;preview();});
     action.id='lannaUndoLatestImport';
     host.after(action,panel);
@@ -12376,8 +12379,9 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
           .concat(check.documents.map(r=>[r.type||tr('Busta paga','Payslip'),r.provider||r.period,r.sourceName].filter(Boolean).join(' · ')));
         display.slice(0,100).forEach(line=>universalElement('li',line,list));
         if(display.length>100)universalElement('li',tr('Altri elementi: ','Other items: ')+(display.length-100),list);
-        universalButton(tr('Chiudi','Close'),panel,()=>{panel.hidden=true;panel.replaceChildren();action.focus();});
-        const submit=universalButton(tr('Conferma annullamento','Confirm undo'),panel,async()=>{
+        const undoActions=universalElement('div',null,panel);undoActions.className='lanna-import-undo-actions';
+        const closeUndo=universalButton(tr('Chiudi','Close'),undoActions,()=>{panel.hidden=true;panel.replaceChildren();action.focus();});closeUndo.classList.add('lanna-undo-close');
+        const submit=universalButton(tr('Conferma annullamento','Confirm undo'),undoActions,async()=>{
           if(universalUndoBusy||bankBusyC||document.getElementById('universalPickFiles')?.disabled)return;
           if(!window.LannaDBPrimary?.canWrite){showToast(tr('Archivio non disponibile','Archive unavailable'));return;}
           if(!confirm(tr('Rimuovere definitivamente gli elementi elencati?','Permanently remove the listed items?')))return;
@@ -12403,7 +12407,7 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
             host.replaceChildren();
           }catch(_){universalElement('p',tr('Annullamento non verificato. Controlla l’archivio prima di riprovare.','Undo was not verified. Check the archive before retrying.'),panel);}
           finally{universalUndoBusy=false;bankBusyC=false;submit.disabled=false;controls.forEach((c,i)=>c.disabled=old[i]);}
-        });
+        });submit.classList.add('lanna-undo-confirm');
       }catch(_){universalElement('p',reason('identity'),panel);}
     }
     return ()=>{if(!panel.hidden){panel.hidden=true;panel.replaceChildren();}};
@@ -12579,10 +12583,13 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
     function reconcileWarning(chosen){return chosen.some(core.cardDetail)&&(state.expenses||[]).some(r=>(r.bankId===bankEntryIdC(account)||!r.bankId)&&core.settlementKind({...r,type:'expense'},accountBank())==='settlement');}
 
     for(const row of rows){const card=core.cardDetail(row),group=row.doc.statement?.cardGroups?.find(g=>g.id===row.cardGroup),section=card?'Dettagli carta'+(group?.card?' •••• '+group.card:'')+(group?.month?' · '+group.month:''):'Movimenti conto corrente';if(section!==lastSection){universalElement('h4',section,list);lastSection=section;}const item=universalElement('details',null,list),title=universalElement('summary','',item),stateLabel=universalElement('p','',item);stateLabel.className='row-sub';const entry=(label,type,value,change)=>{const l=universalElement('label',label,item),input=universalElement('input',null,l);input.type=type;input.className='form-input';input.style.width='100%';input.value=value;input.addEventListener('change',()=>{change(input.value);refresh();});return input;};entry('Data operazione','date',row.date,v=>row.date=v);if(card&&row.postingDate)universalElement('p','Data registrazione: '+bankBalanceDateC(row.postingDate),item);const direction=universalElement('select',null,item);direction.className='form-input';universalElement('option','Entrata',direction).value='income';universalElement('option','Uscita',direction).value='expense';direction.value=row.type;direction.onchange=()=>{delete row.settlementChoiceF64;row.type=direction.value;row.category=universalClassifyRows([{...row,category:''}])[0].category;const c=categoryPrefs105.get(row);c.base=row.category;c.manual=false;c.explicit=false;refresh();};const amt=entry('Importo (€)','text',Number(row.amount).toFixed(2).replace('.',','),v=>{v=v.trim();if(/^\d+$/.test(v))v+=',00';else if(/^[\d.,]+[,.]\d$/.test(v))v+='0';const parsed=window.LannaStatementF62.money(v);row.amount=parsed&&parsed.sign>=0?parsed.cents/100:NaN;});amt.inputMode='decimal';entry('Causale','text',row.desc,v=>{delete row.settlementChoiceF64;row.desc=v.trim().slice(0,1000);});const categoryState={base:row.category,manual:false,explicit:!!row.categoryExplicit105};categoryPrefs105.set(row,categoryState);const categoryInput=entry('Categoria','text',row.category,v=>{categoryState.manual=true;row.category=v.trim().slice(0,80);});categoryInput.setAttribute('aria-label','Categoria');const categoryHint=universalElement('p','',item);categoryHint.className='row-sub';categoryHint.hidden=true;const include=universalElement('input',null,item);include.type='checkbox';const il=universalElement('label',' Acquisisci questo movimento',item);il.prepend(include);include.onchange=refresh;const override=universalElement('input',null,item);override.type='checkbox';const ol=universalElement('label',' È un movimento distinto: acquisisci anche questo',item);ol.prepend(override);override.onchange=()=>{if(override.checked)include.checked=true;refresh();};const reviewBox=universalElement('div',null,item);universalElement('p','Trattamento addebito carta',reviewBox).className='row-sub';const choice=universalElement('select',null,reviewBox);choice.className='form-input';[['review','Da verificare'],['include','Acquisisci come spesa'],['exclude','Escludi riepilogo carta'],['skip','Salta per ora']].forEach(([v,l])=>universalElement('option',l,choice).value=v);const remember=universalElement('input',null,reviewBox);remember.type='checkbox';const rememberLabel=universalElement('label',' Ricorda questa causale per la banca',reviewBox);rememberLabel.prepend(remember);choice.onchange=()=>{row.settlementChoiceF64=choice.value;include.checked=choice.value==='include';refresh();};remember.onchange=refresh;rowsUI.push({title,stateLabel,override,ol,include,reviewBox,choice,remember,rememberLabel,categoryInput,categoryHint});}
-    const actions=universalElement('div',null,host);actions.style.marginBlock='8px';
+    const actions=universalElement('div',null,host);actions.className='lanna-import-review-actions lanna-statement-actions';
     const close=universalButton(closeLabel(),actions,()=>{if(!busy)closePreview();});
+    close.classList.add('lanna-import-review-action','lanna-import-review-cancel');
     const save=universalButton('Conferma acquisizione',actions,()=>commit('movements'));
+    save.classList.add('lanna-import-review-action','lanna-import-review-save');
     const balanceOnly=bankBtnC(tr('Registra solo per il saldo','Record for the balance only'),actions,()=>commit('balance'));
+    balanceOnly.classList.add('lanna-import-review-action','lanna-import-review-data');
     function setActionVisible(button,show){button.hidden=!show;button.style.display=show?'':'none';}
     async function commit(mode){
       if(busy||(mode==='balance'?balanceOnly.disabled||balanceOnly.hidden:save.disabled||save.hidden))return;
@@ -12681,9 +12688,8 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
         }
       }}
       const unchanged=rows.every((r,i)=>r.source==='card-pdf'||JSON.stringify([r.date,r.type,r.amount])===original[i])&&!rows.some(r=>decision(r)==='skip'||decision(r)==='review');const b=bankFindC(id);balance.hidden=!final||!b;balCheck.disabled=!final||!b||!unchanged||!bankDateValidC(final.date)||!!(b?.balanceC?.date>final.date);if(balCheck.disabled)balCheck.checked=false;balNote.textContent=balCheck.disabled?'Saldo non aggiornabile: dati modificati, data non valida o saldo più recente.':'Saldo finale del conto '+bankBalanceMoneyC(final?.cents)+' al '+bankBalanceDateC(final?.date)+' (facoltativo, non include nuovamente i dettagli delle carte).';const balanceAction=!n&&!invalid&&!pendingReview&&balanceOnlyAllowed(id,n,exclusions(),balCheck.checked);
-      if(!n&&actions.nextElementSibling!==list)host.insertBefore(actions,list);
-      if(n&&actions!==host.lastElementChild)host.append(actions);
-      close.textContent=n?tr('Annulla','Cancel'):closeLabel();close.className=n?'mini-btn':'action-btn';
+      if(feedback.nextElementSibling!==actions||actions.nextElementSibling!==list){host.insertBefore(feedback,list);host.insertBefore(actions,list);}
+      close.textContent=n?tr('Annulla','Cancel'):closeLabel();
       setActionVisible(save,!!n);save.disabled=busy||invalid||pendingReview>0||!n;
       setActionVisible(balanceOnly,balanceAction);balanceOnly.disabled=busy||!balanceAction;
       feedback.textContent=pendingReview?pendingReview+' possibili riepiloghi da verificare: apri le righe e scegli.':invalid?'Correggi i campi non validi prima di confermare.':n?'Apri un movimento per selezionarlo o modificarlo.':balanceAction?'Puoi chiudere senza salvare, oppure registrare i dati solo per il saldo della banca.':'Puoi chiudere senza modificare l’archivio.';
@@ -22635,6 +22641,18 @@ body.dark #movControls :is(#btnAddIncomeCategory,#btnManageCategories):not([aria
   html.lanna-ios-home body.lanna-pa-web-keyboard #view-pa.active {padding-bottom:2px!important;}
 }
 #view-impostazioni .footer-credit {font-size:13px;}
+</style>
+<style id="lanna-r11-import-pills">
+/* Solo azioni dell'anteprima e dell'annullamento, anche nel dialogo modale. */
+.lanna-statement-actions,.lanna-import-undo-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:12px 0 16px}
+html body :is(.lanna-statement-actions,.lanna-import-undo-actions)>button:not([hidden]),html body #view-impostazioni #wpDataManagementGroup #lannaUndoLatestImport{display:block;width:100%;max-width:100%;min-height:44px;margin:0;padding:10px 16px;border:0!important;border-radius:999px!important;text-align:center!important;white-space:normal;overflow-wrap:anywhere;line-height:1.3;font-weight:650;box-shadow:none;background:var(--lanna-r11-pill-bg,var(--pill-bg))!important;color:var(--lanna-r11-pill-fg,var(--lanna-action,var(--blue)))!important}
+html body .lanna-statement-actions>.lanna-import-review-cancel,html body .lanna-import-undo-actions>.lanna-undo-confirm{--lanna-r11-pill-bg:#c52828;--lanna-r11-pill-fg:#fff}
+html body .lanna-statement-actions>.lanna-import-review-save{--lanna-r11-pill-bg:#187b3c;--lanna-r11-pill-fg:#fff}
+html body .lanna-statement-actions>.lanna-import-review-data{--lanna-r11-pill-bg:#0061cc;--lanna-r11-pill-fg:#fff}
+html body #view-impostazioni #wpDataManagementGroup #lannaUndoLatestImport{margin:8px 0 0!important}
+html body :is(.lanna-statement-actions,.lanna-import-undo-actions)>button[hidden]{display:none!important}
+html body :is(.lanna-statement-actions,.lanna-import-undo-actions)>button:disabled,html body #lannaUndoLatestImport:disabled{opacity:.5;cursor:default}
+html body :is(.lanna-statement-actions,.lanna-import-undo-actions)>button:focus-visible,html body #lannaUndoLatestImport:focus-visible{outline:2px solid var(--lanna-action,var(--blue));outline-offset:3px}
 </style>
 </body>
 </html>

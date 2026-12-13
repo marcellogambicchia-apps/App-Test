@@ -27,3 +27,9 @@ Candidata tecnica al collaudo. Non è la versione stabile e non va distribuita a
 
 ## Condizioni per la promozione
 Tutte le prove fisiche critiche superate, archivi invariati, revisione finale degli advisory e dei punti DOM dinamici. La CSP consente ancora script inline. Il PIN è solo un blocco di interfaccia. Non dichiarare cifratura dell'archivio né assenza di vulnerabilità.
+
+
+## R11 — correzione parziale acquisizione
+- Capsule coerenti con l'anteprima documenti; conferma verde, annulla rosso, solo saldo blu, annullamento ultima importazione a capsula. Pulsanti prima dell’elenco movimenti.
+- Scrittura delle chiavi che si riducono prima di quelle che crescono: riduce il picco transitorio della quota, senza cambiare il contenuto o rimuovere chiavi per fare spazio. Messaggio italiano/inglese di quota con ripristino verificato.
+- Non risolve il limite permanente di localStorage: il collaudo con estratti conto grandi e l’eventuale eliminazione della dipendenza dalla cache sincrona restano necessari. Non promuovere a stabile.
