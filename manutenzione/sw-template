@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.2.7T","it":["Navigazione: osservatori condivisi e aggiornamenti grafici ravvicinati raggruppati.","Chat e Movimenti: rilascio dei riferimenti a elementi rimossi; pulizia delle osservazioni dei dialoghi."],"en":["Navigation: shared observers and coalesced chart updates.","Chat and Transactions: release removed element references and clean up dialog observations."]}
+// LANNA_RELEASE_NOTES {"version":"1.2.8T","it":["Archivio: verifica delle revisioni e della struttura prima dei salvataggi.","Ripristino locale: verifica della copia recuperata e protezione in caso di errore o spazio insufficiente."],"en":["Archive: revision and structure checks before saving.","Local restore: verify recovered data and protect against errors or insufficient space."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
