@@ -24,3 +24,6 @@ Caricamento Excel locale condiviso fra richieste contemporanee; rimozione dello 
 
 ### R3 — alleggerimento HTML
 Il testo delle licenze era duplicato nel documento HTML e in `licenze/TERZE-PARTI.txt`: equivalenza integrale verificata, hash del file invariato. Caricamento solo all'apertura della sezione, testo inserito con textContent, link diretto e recupero dopo errore. Risorsa locale ancora inclusa nella precache; nessuna licenza rimossa. HTML da 2390100 a 2093673 byte; 19 controlli sintetici, 74 script analizzati con V8. Test: `node manutenzione/test-consolidamento-licenze.mjs`. Verifica offline e Safari reale ancora necessaria.
+
+### R4 — P.I.A. e andamenti
+Aggregazione ultimo valore senza ordinamento dell'intero archivio; media ponderata in un passaggio; confronto mensile con indice per mese invece di scansioni ripetute. Conservati conflitti, dati mancanti, ordine dei valori e vocabolario. 170 confronti sintetici con R3, 74 script analizzati con V8. Test: `node manutenzione/test-consolidamento-pia.mjs`. Limite rilevato: `smartTrend` non inoltra il filtro banca al modello degli andamenti salvati, a differenza dei grafici ordinari; serve revisione separata delle regole di attribuzione per movimenti e documenti. Non dichiarare completato il collaudo multibanca, Safari o P.I.A. end-to-end.
