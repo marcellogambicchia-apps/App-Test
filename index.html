@@ -21,7 +21,7 @@ Object.defineProperty(window,'LannaAppTestStorageKeys',{value:()=>keys().map(k=>
 <script id="lanna-app-test-storage-guard">if(!window.LannaAppTestIsolated){document.open();document.write("<h1>App Test: archivio isolato non disponibile</h1>");document.close();}</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="App Test">
-<meta name="lanna-web-release" content="c8de3bdb6d4b">
+<meta name="lanna-web-release" content="18e3d24289f3">
 <meta name="theme-color" content="#FFF3E8">
 <script id="lanna-ios-home-navigation">
 if (navigator.standalone === true && /\biPhone\b/.test(navigator.userAgent) &&
@@ -11641,8 +11641,8 @@ window.LannaE71.seed={"version":"E71-d0a4bd5ce775b18a","categories":[{"name":"Ca
   var EXTRA_CATEGORY_EMOJIS = ['🎂', '🏍️', '🦷', '👮🏼\u200d♂️', '🪡', '🐶', '🐱', '🐠', '🌏', '❄️', '☀️', '⛄️', '🍔', '🍕', '🦴', '⚽️', '🎾', '🚑', '🚚', '🚙', '🛵', '🛩️', '🚝', '⛵️', '🏖️', '🏥', '🏨', '💵', '💎'];
   function fillCategoryEmojiSelect(sel, initial) {
     if (!sel) return;
-    var existing = Array.from(sel.options).map(function(o){return o.value;});
-    EXTRA_CATEGORY_EMOJIS.concat(initial ? [initial] : []).forEach(function(emoji){if(emoji && existing.indexOf(emoji)<0){var o=document.createElement('option');o.value=emoji;o.textContent=emoji;sel.appendChild(o);existing.push(emoji);}});
+    var existing = new Set(Array.from(sel.options,function(o){return o.value;}));
+    EXTRA_CATEGORY_EMOJIS.concat(initial ? [initial] : []).forEach(function(emoji){if(emoji && !existing.has(emoji)){var o=document.createElement('option');o.value=emoji;o.textContent=emoji;sel.appendChild(o);existing.add(emoji);}});
     if(initial)sel.value=initial;
   }
   function allCategories() { var base=Object.keys(CAT_ICONS).concat(customCategories); if(typeof state!=='undefined'&&state&&Array.isArray(state.incomeCategories))base=base.concat(state.incomeCategories); return base.filter(function(c,i){return base.indexOf(c)===i && !(state?.e71HiddenCategories||[]).includes(c);}); }
@@ -11655,8 +11655,8 @@ window.LannaE71.seed={"version":"E71-d0a4bd5ce775b18a","categories":[{"name":"Ca
   }
   function syncExpenseCategoryOptions() {
     var sel = document.getElementById('expCategory'); if (!sel) return;
-    var old = sel.value; sel.innerHTML = allCategories().map(function(c) { return '<option value="'+escapeHtml(c)+'">'+categoryIcon(c)+' '+escapeHtml(categoryLabel(c))+'</option>'; }).join('');
-    if (allCategories().indexOf(old)>=0) sel.value=old;
+    var old = sel.value, categories = allCategories(); sel.innerHTML = categories.map(function(c) { return '<option value="'+escapeHtml(c)+'">'+categoryIcon(c)+' '+escapeHtml(categoryLabel(c))+'</option>'; }).join('');
+    if (categories.indexOf(old)>=0) sel.value=old;
   }
   var PIE_COLORS = ['#007AFF','#34C759','#FF9500','#5856D6','#FF2D55','#5AC8FA','#AF52DE','#FFCC00','#30B0C7','#FF3B30','#32ADE6','#A2845E'];
   var CHART_TYPES = ['bar', 'line', 'pie'];
@@ -14717,10 +14717,10 @@ window.LannaE71.seed={"version":"E71-d0a4bd5ce775b18a","categories":[{"name":"Ca
   function incomeIcon(c) { return customCategoryIcons[c] ? categoryIcon(c) : (({Stipendio:'💼',Pensione:'🏦',Bonifici:'💸',Rimborsi:'↩️',Interessi:'📈',Vendite:'🛍️',Altro:'📦',Affitti:'🏠',Investimenti:'📈',Bonus:'💰','Regali ricevuti':'🎁'})[c] || categoryIcon(c)); }
   function syncIncomeCategoryOptions() {
     var sel=document.getElementById('monthlyIncomeCategory');if(!sel)return;
-    var old=sel.value;
-    sel.innerHTML=incomeCategories().map(function(c){return '<option value="'+escapeHtml(c)+'">'+incomeIcon(c)+' '+escapeHtml(categoryLabel(c))+'</option>';}).join('');
-    if(incomeCategories().indexOf(old)>=0)sel.value=old;
-    if (document.getElementById('incomeDayGroup')) document.getElementById('incomeDayGroup').style.display=sel.value==='Stipendio'?'none':'block';
+    var old=sel.value,categories=incomeCategories();
+    sel.innerHTML=categories.map(function(c){return '<option value="'+escapeHtml(c)+'">'+incomeIcon(c)+' '+escapeHtml(categoryLabel(c))+'</option>';}).join('');
+    if(categories.indexOf(old)>=0)sel.value=old;
+    var dayGroup=document.getElementById('incomeDayGroup');if(dayGroup)dayGroup.style.display=sel.value==='Stipendio'?'none':'block';
   }
   // Migrazione una tantum: trasforma i vecchi importi mensili senza causale
   // in righe vere, senza cambiare i totali contabili esistenti.
