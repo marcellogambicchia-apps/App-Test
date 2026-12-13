@@ -173,19 +173,25 @@
     if(!home)return null;
     return {source:'city',name:home.name+', '+localCountryName(home.country),country:home.country,city:home.name,lat:home.lat,lng:home.lng,approximate:true,fromResidence:true};
   }
+  function compatibleLabel(saved,city,country){
+    if(!saved)return true;
+    const [cityPart,countryPart,...extra]=saved.name.split(',');
+    const sameCountry=countryQuestionCode(norm(saved.name))===country;
+    const sameCity=norm(cityPart)===norm(city)&&!extra.length&&(!countryPart||countryQuestionCode(norm(countryPart))===country);
+    return sameCountry||(saved.precision!=='country'&&sameCity);
+  }
+  const analyzedMunicipalities=new WeakMap();
   function effectiveMapPlace(item){
     const saved=clean(item.locationMapTest);
     if(item.locationMapTest!=null&&saved?.source!=='label')return saved;
+    const reviewed=analyzedMunicipalities.get(item);
+    if(reviewed?.desc===item.desc&&reviewed?.saved===JSON.stringify(saved))return reviewed.place;
     const parsed=parseCardPlace(item.desc);
     if(!parsed)return saved||(cityFromDescription(item.desc)?null:residenceFallback(item));
     const inferred=autoCityFromDescription(item.desc,parsed);
     if(inferred){
       const name=inferred.name+', '+localCountryName(parsed.country);
-      const comparable=saved?norm(saved.name):'';
-      const [cityPart,countryPart,...extra]=saved?saved.name.split(','):[];
-      const sameCountry=countryQuestionCode(comparable)===parsed.country;
-      const sameCity=norm(cityPart)===norm(inferred.name)&&!extra.length&&(!countryPart||countryQuestionCode(norm(countryPart))===parsed.country);
-      if(!saved||sameCountry||(saved.precision!=='country'&&sameCity))return {...inferred,city:inferred.name,name};
+      if(compatibleLabel(saved,inferred.name,parsed.country))return {...inferred,city:inferred.name,name};
     }
     if(saved)return saved;
     // Keep an existing more specific manual suggestion instead of suppressing it.
@@ -578,6 +584,63 @@
     }
     return out;
   }
+  let municipalityLoad=null;
+  function loadMunicipalities(){
+    if(municipalityLoad)return municipalityLoad;
+    municipalityLoad=(async()=>{
+      const controller=typeof AbortController==='function'?new AbortController():null;
+      const timeout=controller?setTimeout(()=>controller.abort(),12000):0;
+      try{
+        const response=await fetch('./assets/lanna-italy-municipalities.json',{credentials:'same-origin',redirect:'error',signal:controller?.signal});
+        if(!response.ok)throw Error('Municipality index unavailable');
+        const rows=await response.json();
+        if(!Array.isArray(rows)||rows.length!==7894)throw Error('Invalid municipality index');
+        const names=new Map(),provinces=new Set();
+        for(const [name,province,lat,lng,alt] of rows){
+          if(typeof name!=='string'||!name||!(/^[A-Z]{2}$/.test(province))||!finite(lat,35,48)||!finite(lng,6,19))throw Error('Invalid municipality');
+          const row={name,province,lat,lng};provinces.add(province.toLowerCase());
+          for(const key of new Set([norm(name),norm(alt)].filter(Boolean))){
+            if(!names.has(key))names.set(key,[]);
+            names.get(key).push(row);
+          }
+        }
+        return {names,provinces};
+      }finally{if(timeout)clearTimeout(timeout);}
+    })().catch(error=>{municipalityLoad=null;throw error;});
+    return municipalityLoad;
+  }
+  function italianCandidate(parsed,index){
+    const tokens=parsed.tokens.slice();
+    let province=parsed.province;
+    if(!province&&tokens.length>1&&index.provinces.has(tokens.at(-1)))province=tokens.pop();
+    for(let n=Math.min(10,tokens.length-1);n>0;n--){
+      const hits=index.names.get(tokens.slice(-n).join(' '));
+      if(!hits)continue;
+      const applicable=province?hits.filter(x=>x.province.toLowerCase()===province):hits;
+      return applicable.length===1?applicable[0]:null;
+    }
+    return null;
+  }
+  async function analyzeMunicipalities(items,isActive=()=>true){
+    const index=await loadMunicipalities(),found=new Set();
+    let movements=0;
+    for(let i=0;i<items.length;i++){
+      if(i&&i%180===0)await new Promise(r=>setTimeout(r,0));
+      if(!isActive())break;
+      const item=items[i], existing=effectiveMapPlace(item);
+      if(existing&&existing.source!=='label')continue;
+      const parsed=parseCardPlace(item.desc);
+      if(parsed?.country!=='IT')continue;
+      const candidate=italianCandidate(parsed,index);
+      if(!candidate)continue;
+      const saved=clean(item.locationMapTest);
+      if(!compatibleLabel(saved,candidate.name,'IT'))continue;
+      const place={source:'city',city:candidate.name,name:candidate.name+', '+localCountryName('IT'),lat:candidate.lat,lng:candidate.lng,country:'IT',approximate:true,municipalArea:true};
+      analyzedMunicipalities.set(item,{desc:item.desc,saved:JSON.stringify(saved),place});
+      found.add(candidate.name+'|'+candidate.province);movements++;
+    }
+    return {cities:found.size,movements};
+  }
   async function movementPlace(item){
     if(!item||typeof item!=='object')return null;
     const saved=clean(item.locationMapTest);
@@ -670,7 +733,7 @@
             const candidate=(globalThis.LannaWorldCities?automaticIndex(country,globalThis.LannaWorldCities).get(norm(name)):null)||(country==='IT'?local:null);
             if(candidate)city=candidate.name;
           }
-          return {amount:item.amount,country,countryName:country?localCountryName(country):'',city,
+          return {amount:item.amount,country,countryName:country?localCountryName(country):'',city,municipalArea:place?.municipalArea===true,
             point:Number.isFinite(place?.lat)&&Number.isFinite(place?.lng)?{lat:place.lat,lng:place.lng,name:city||title}:null};
         });
         reportOverlay=await globalThis.LannaMapReport.preview({rows,filters},
@@ -711,10 +774,33 @@
     legendTitle.id='lsm-country-order-title';legend.setAttribute('aria-labelledby',legendTitle.id);
     const legendItems=make('div',null,'lsm-country-items');
     legend.append(legendTitle,legendItems);
-    const filterBar=make('div',null,'lsm-filterbar');
-    filterBar.append(make('h3',t('Filtri','Filters')),reportButton);
+    let analyzing=false,analysisGeneration=0;
+    const analysisFeedback=make('p',null,'lsm-note lsm-analysis-feedback');analysisFeedback.setAttribute('role','status');
+    const analyzeButton=button(t('Analizza luoghi','Analyse places'),async()=>{
+      if(analyzing||indexLoading||!d.open)return;
+      const visible=scopeRows().filter(({item})=>!cat.value||item.category===cat.value);
+      if(!visible.length)return;
+      const generation=++analysisGeneration;
+      analyzing=true;analyzeButton.disabled=true;
+      analysisFeedback.textContent=t('Analisi delle causali in corso…','Analysing transaction descriptions…');
+      try{
+        const found=await analyzeMunicipalities(visible.map(({item})=>item),()=>d.open&&generation===analysisGeneration);
+        if(!d.open||generation!==analysisGeneration)return;
+        draw(true);
+        analysisFeedback.textContent=found.movements?t('Comuni trovati: '+found.cities+' · Movimenti aggiunti alla mappa: '+found.movements+'. Posizioni approssimative.','Municipalities found: '+found.cities+' · Transactions added to the map: '+found.movements+'. Approximate locations.'):t('Nessuna nuova città nei movimenti dei filtri attivi.','No new cities found in the selected transactions.');
+      }catch(_){
+        if(!d.open||generation!==analysisGeneration)return;
+        analysisFeedback.textContent=t('Elenco dei comuni non disponibile. Riprova con una connessione.','Municipality index unavailable. Try again online.');
+      }finally{
+        analyzing=false;
+        if(d.open)analyzeButton.disabled=indexLoading||!scopeRows().some(({item})=>!cat.value||item.category===cat.value);
+      }
+    },'mini-btn lsm-primary lsm-analyze');
+    const filterBar=make('div',null,'lsm-filterbar'),filterActions=make('div',null,'lsm-filterbar-actions');
+    filterActions.append(analyzeButton,reportButton);
+    filterBar.append(make('h3',t('Filtri','Filters')),filterActions);
     result.hidden=true;
-    panel.append(bar,summary,details,searchWrap,indexStatus,mapHost,legend,filterBar,tools,actions,feedback,result);
+    panel.append(bar,summary,details,searchWrap,indexStatus,mapHost,legend,filterBar,analysisFeedback,tools,actions,feedback,result);
     d.append(panel);document.body.append(d);
     const v=make('div',null,'lsm-map-canvas lsm-satellite');
     v.setAttribute('role','group');
@@ -729,7 +815,7 @@
     const satelliteCredit=make('div');
     satelliteCredit.append(attribution,document.createTextNode(' by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017) · '),creditLink('CC BY 4.0','https://creativecommons.org/licenses/by/4.0/'));
     const otherCredits=make('div');
-    otherCredits.append(creditLink('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'),document.createTextNode(' · '),creditLink('Rendering © EOX / MapServer','https://maps.eox.at/'),document.createTextNode(' · '),creditLink('GeoNames','https://www.geonames.org/export/'));
+    otherCredits.append(creditLink('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'),document.createTextNode(' · '),creditLink('Rendering © EOX / MapServer','https://maps.eox.at/'),document.createTextNode(' · '),creditLink('GeoNames','https://www.geonames.org/export/'),document.createTextNode(' · '),creditLink('ISTAT · CC BY 4.0','./licenze/COMUNI-ISTAT.txt'));
     credit.append(satelliteCredit,otherCredits);
     let satelliteEnabled=false;
     const mode=button(t('Immagini online','Online imagery'),()=>{if(satelliteEnabled)disableSatellite();else enableSatellite();},'mini-btn lsm-map-retry');
@@ -912,7 +998,7 @@
       const countryOnly=labels.filter(r=>r.place.precision==='country').length;
       groups=townGroups(filtered,'',true);
       const proposals=groups.flatMap(g=>g.rows);
-      reportButton.disabled=reportBusy||indexLoading||!arr.length;
+      reportButton.disabled=reportBusy||indexLoading||!arr.length;analyzeButton.disabled=analyzing||indexLoading||!arr.length;
       const proposalIds=new Set(proposals.map(r=>r.idx));
       currentUnknown=arr.filter(r=>!r.place&&!proposalIds.has(r.idx));
       const missing=currentUnknown.length;
@@ -1047,8 +1133,8 @@
       legendTitle.textContent=sets.size?t('Paesi per numero di movimenti','Countries by number of transactions'):t('Luoghi dei movimenti','Transaction locations');
       legend.hidden=!legendItems.childElementCount;
     }
-    for(const filter of [yearSelect,monthFilter.select,bankFilter.select])filter.addEventListener('change',()=>{closeList();citySearch.value='';hideSearch();searched=false;feedback.textContent='';refreshCategories();draw(true);});
-    cat.addEventListener('change',()=>{closeList();citySearch.value='';hideSearch();searched=false;feedback.textContent='';draw(true);});
+    for(const filter of [yearSelect,monthFilter.select,bankFilter.select])filter.addEventListener('change',()=>{analysisGeneration++;analysisFeedback.textContent='';closeList();citySearch.value='';hideSearch();searched=false;feedback.textContent='';refreshCategories();draw(true);});
+    cat.addEventListener('change',()=>{analysisGeneration++;analysisFeedback.textContent='';closeList();citySearch.value='';hideSearch();searched=false;feedback.textContent='';draw(true);});
     d.addEventListener('cancel',e=>{if(reportOverlay){e.preventDefault();reportOverlay.querySelector('button').click();}else if(listMode){e.preventDefault();closeList(true);}});
     d.addEventListener('close',()=>{living=false;window.removeEventListener('offline',onOffline);clearTimeout(searchTimer);clearTimeout(focusTimer);clearTimeout(tileTimer);resizeObserver?.disconnect();map?.remove();d.remove();mapDialog=null;if(!document.getElementById('bankDialogC')&&trigger?.isConnected)trigger.focus({preventScroll:true});});
     d.showModal();draw(true);bar.querySelector('button').focus();
@@ -1300,5 +1386,5 @@
     }).catch(()=>{if(card.isConnected)card.textContent=t('Non riesco a leggere i movimenti per questa città.','Could not read the transactions for this city.');});
     return true;
   }
-  globalThis.LannaSpendingMap=Object.freeze({field,clean,openMap,suggestion,movementPlace,chatPlaceQuestion,resolveResidenceCity,autoCityFromDescription,autoCountryFromDescription,placeSearch,onlineLookupDraft,lookupCoordinates,townGroups,attachSuggestedTowns});
+  globalThis.LannaSpendingMap=Object.freeze({field,clean,openMap,suggestion,movementPlace,chatPlaceQuestion,resolveResidenceCity,autoCityFromDescription,autoCountryFromDescription,placeSearch,onlineLookupDraft,lookupCoordinates,townGroups,attachSuggestedTowns,analyzeMunicipalities});
 })();

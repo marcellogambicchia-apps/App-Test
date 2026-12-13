@@ -89,3 +89,8 @@ Dire soltanto: «Riprendi Lanna App-Test dal file RIPRESA-SVILUPPO.md su GitHub 
 ## R13.12 — Assegnazioni di luogo incomplete
 - Mappa, dettaglio, chat e report possono mostrare il centro del comune dedotto dalla causale anche quando è già salvata un'etichetta compatibile senza coordinate. Nessuna riscrittura dell'archivio: punti salvati e scelte contrastanti restano intatti. Non geolocalizza acquisti online né comuni non presenti nell'indice. L'asset GeoNames è identico a 1.1.4.
 - Regressione con i casi Brusciano, etichette compatibili e contrastanti, GPS e coordinate salvate, PayPal e comune assente.
+
+## R13.13 — Analizza luoghi
+- Pulsante blu accanto a Report PDF. Il nuovo indice pubblico CC BY 4.0 (7.894 comuni, dati ISTAT tramite ItaDatasets, circa 297 kB JSON / 103 kB gzip) entra nella cache verificata soltanto alla prima analisi, mai durante avvio, installazione o apertura mappa. Le causali restano sul dispositivo.
+- Riconoscimento sui filtri correnti, solo per righe senza punto e con indicazione italiana compatibile. Le sigle provinciali disambiguano; conflitti, acquisti online e posizioni già definite non vengono modificati. I risultati restano visibili nella sessione e in report, ma l’archivio non viene riscritto. Si tratta di punti approssimativi del territorio comunale.
+- Verificato in Chromium a 320 px il pulsante affiancato a Report PDF, zero richieste dell’indice aggiuntivo all’installazione o all’apertura mappa, una richiesta al clic, Pognano recuperato nei filtri attivi, copia successivamente disponibile offline e archivio invariato. Test ripetibile: manutenzione/r143-browser.mjs (Playwright).

@@ -37,7 +37,7 @@
     return {
       title:t('Report Mappa Movimenti','Transaction Map Report'),
       subtitle:filters.map(word).filter(Boolean).join(' · ')||t('Uscite selezionate','Selected expenses'),
-      blocks:[{kind:'map-report'}], points:[...locations.values()],
+      blocks:[{kind:'map-report'}], points:[...locations.values()], municipalArea:rows.some(r=>r?.municipalArea===true),
       countries:countries.map(g=>({...g,cities:[...g.cities.values()].sort(order)}))
     };
   }
@@ -196,7 +196,7 @@
     return imagePages.map((p,i)=>{
       page=p;ctx=p.canvas.getContext('2d');line(M,779,W-M);
       text('Lanna · '+t('Mappa Movimenti','Transaction map'),M,800,8,400,muted);
-      if(report.countries.length)text('GeoNames · geonames.org · CC BY 4.0',M,812,8,400,muted);
+      if(report.countries.length)text('GeoNames · geonames.org · CC BY 4.0'+(report.municipalArea?'  |  ISTAT / ItaDatasets · CC BY 4.0':''),M,812,8,400,muted);
       text((i+1)+' / '+imagePages.length,W-M,800,8,400,muted,true);
       return {url:p.canvas.toDataURL('image/jpeg',.91),width:p.canvas.width,height:p.canvas.height,textRuns:p.textRuns};
     });

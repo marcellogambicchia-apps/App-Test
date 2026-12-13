@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.12","it":["La mappa rileva la città dalla causale anche quando il movimento ha una posizione salvata incompleta e compatibile. Le posizioni già impostate restano intatte."],"en":["The map infers a city from the description even when the transaction has a compatible incomplete location. Existing locations remain unchanged."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.13","it":["Analizza luoghi riconosce più comuni italiani nei movimenti filtrati, senza inviare le causali online."],"en":["Analyse places recognises more Italian municipalities in filtered transactions without sending descriptions online."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
@@ -16,7 +16,7 @@ async function load(path) {
 }
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
- try{await precache(Object.keys(HASH),async p=>cache.put(absolute(p),await load(p)));
+ try{await precache(Object.keys(HASH).filter(p=>p!=='./assets/lanna-italy-municipalities.json'),async p=>cache.put(absolute(p),await load(p)));
  await self.skipWaiting();}catch(e){await caches.delete(CACHE);throw e;}
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

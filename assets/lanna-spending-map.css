@@ -128,3 +128,9 @@
 .lsm-editor-city-results[hidden],.lsm-editor-city-feedback:empty {display:none}
 .lsm-field .lsm-editor-city-results .lsm-city-hit {min-height:44px}
 .lsm-actions .lsm-maps-link {display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.lsm-filterbar-actions {display:flex;align-items:center;gap:6px;min-width:0}
+.lsm-filterbar-actions .mini-btn {white-space:nowrap}
+@media(max-width:420px) {
+  .lsm-filterbar {flex-wrap:wrap;column-gap:5px;row-gap:6px}
+  .lsm-filterbar-actions .mini-btn {min-height:44px;padding-inline:9px;font-size:clamp(11px,3.2vw,14px)}
+}
