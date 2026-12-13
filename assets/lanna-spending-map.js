@@ -233,21 +233,48 @@
     const sameCity=norm(cityPart)===norm(city)&&!extra.length&&(!countryPart||countryQuestionCode(norm(countryPart))===country);
     return sameCountry||(saved.precision!=='country'&&sameCity);
   }
+  let typedCitySource=null;
+  const typedCityCache=new Map();
+  function mapPointForCity(value){
+    const q=norm(lookupText(value,true));
+    if(!q||countryQuestionCode(q))return null;
+    const table=globalThis.LannaWorldCities;
+    if(table!==typedCitySource){typedCityCache.clear();typedCitySource=table;}
+    if(typedCityCache.has(q))return typedCityCache.get(q);
+    const matches=resolveQuestionCity(q),city=matches.length===1?matches[0]:null;
+    const point=city?{source:'city',city:city.name,name:city.name+', '+localCountryName(city.country),country:city.country,lat:city.lat,lng:city.lng,approximate:true}:null;
+    if(typedCityCache.size>=2048)typedCityCache.clear();
+    typedCityCache.set(q,point);
+    return point;
+  }
+  function mapPointFromSearchDraft(desc){
+    const hint=onlineLookupDraft(desc);
+    if(!hint?.merchant||!hint.area.includes(','))return null;
+    const point=mapPointForCity(hint.area),town=cityFromDescription(desc);
+    return town?.precision==='region'?null:point;
+  }
   const analyzedMunicipalities=new WeakMap();
   function effectiveMapPlace(item){
     const saved=clean(item.locationMapTest);
-    if(item.locationMapTest!=null&&saved?.source!=='label')return saved;
+    if(item.locationMapTest!=null&&saved?.source!=='label'){
+      const city=saved?.source==='city'&&!saved.precision?mapPointForCity(saved.name):null;
+      return city&&Math.hypot(city.lat-saved.lat,city.lng-saved.lng)<.025?{...saved,city:city.city,country:city.country}:saved;
+    }
     const reviewed=analyzedMunicipalities.get(item);
     if(reviewed?.desc===item.desc&&reviewed?.saved===JSON.stringify(saved))return reviewed.place;
     const parsed=parseCardPlace(item.desc);
-    if(!parsed)return saved||(cityFromDescription(item.desc)?null:residenceFallback(item));
+    const named=saved?.source==='label'&&saved.precision!=='country'?mapPointForCity(saved.name):null;
+    const namedPoint=named?{...named,name:saved.name}:saved;
+    if(!parsed)return namedPoint||(cityFromDescription(item.desc)?null:residenceFallback(item));
     const inferred=autoCityFromDescription(item.desc,parsed);
     if(inferred){
       const name=inferred.name+', '+localCountryName(parsed.country);
       if(compatibleLabel(saved,inferred.name,parsed.country))return {...inferred,city:inferred.name,name};
     }
-    if(saved)return saved;
-    // Keep an existing more specific manual suggestion instead of suppressing it.
+    if(namedPoint)return namedPoint;
+    const draftPoint=mapPointFromSearchDraft(item.desc);
+    if(draftPoint)return draftPoint;
+    // Other manual suggestions still need a user choice.
     if(cityFromDescription(item.desc))return null;
     return {source:'label',precision:'country',country:parsed.country,name:localCountryName(parsed.country)};
   }
@@ -324,7 +351,7 @@
     const groups=new Map();
     for(const {item,idx} of rows){
       if((category&&item.category!==category)||item.locationMapTest!=null)continue;
-      if(skipAutomatic&&autoCityFromDescription(item.desc))continue;
+      if(skipAutomatic&&effectiveMapPlace(item)?.source==='city')continue;
       const place=cityFromDescription(item.desc);
       if(!place)continue;
       const key=norm(item.desc)+'|'+place.name;
@@ -436,7 +463,7 @@
     });
     const suggestionBox=make('div',null,'lsm-suggestion');
     const remove=button(t('Rimuovi luogo','Remove place'),()=>{
-      ++deviceRequest;pending=false;selected=null;name.value=latitude.value=longitude.value='';closeCitySearch(true);
+      ++deviceRequest;pending=false;selected=null;name.value=latitude.value=longitude.value=searchCity.value='';areaEdited=false;closeCitySearch(true);
       setStatus(t('Luogo rimosso dalla bozza. Conferma per salvare.','Place removed from the draft. Confirm to save.'));draw();
     });
     quick.append(locate,remove);
@@ -444,6 +471,7 @@
     web.append(make('summary',t('Cerca negozio online','Find shop online')));
     const merchant=input(web,t('Solo il nome pubblico del negozio','Public shop name only'));
     const searchCity=input(web,t('Comune (facoltativo)','Town (optional)'));
+    let areaEdited=false;
     merchant.maxLength=searchCity.maxLength=75;
     merchant.autocomplete=searchCity.autocomplete='off';
     merchant.placeholder=t('Es. nome del negozio','E.g. shop name');searchCity.placeholder=t('Es. Caserta, Italia','E.g. Caserta, Italy');
@@ -467,10 +495,11 @@
       draw();
     }),chosenStatus);
     const resetWeb=()=>{approval.replaceChildren();approval.hidden=true;webFeedback.textContent='';};
-    const loadHint=()=>{const draft=onlineLookupDraft(desc.value);merchant.value=draft?.merchant||'';searchCity.value=draft?.area||(selected?.source==='city'?selected.name:'');};
+    const loadHint=()=>{areaEdited=false;const draft=onlineLookupDraft(desc.value);merchant.value=draft?.merchant||'';searchCity.value=draft?.area||(selected?.source==='city'?selected.name:'');};
     loadHint();
-    web.addEventListener('toggle',()=>{if(!web.open)resetWeb();});
+    web.addEventListener('toggle',()=>{if(!web.open)resetWeb();else void loadGeographicIndex();});
     [merchant,searchCity].forEach(i=>i.addEventListener('input',resetWeb));
+    searchCity.addEventListener('input',()=>{areaEdited=true;void loadGeographicIndex();});
     const review=button(t('Controlla ricerca online','Review online search'),()=>{
       resetWeb();
       const url=placeSearch(merchant.value,searchCity.value);
@@ -488,7 +517,7 @@
       });
       approval.append(cancel,confirm);approval.hidden=false;cancel.focus();
     });
-    web.append(webNotice,review,webFeedback,approval,chosen);
+    web.append(make('p',t('Se non hai scelto un punto preciso, «Salva luogo» usa il centro del comune riconosciuto.','If you did not choose an exact point, saving uses the recognised town centre.'),'lsm-note'),webNotice,review,webFeedback,approval,chosen);
     if(cityOnly){controls.append(status);name.parentElement.hidden=true;}
     else controls.append(quick,status,note,precise,suggestionBox,web,caption);
     function drawSuggestion(){
@@ -564,6 +593,13 @@
         if(!place)return {error:t('Inserisci coordinate valide: latitudine ±90°, longitudine ±180°.','Enter valid coordinates: latitude ±90°, longitude ±180°.')};
       }else if(place)place=clean({...place,name:n});
       else place=clean({source:'label',name:n});
+      // Online search is optional. Saving the recognised town needs no remote
+      // request, and it must never replace a point already chosen explicitly.
+      if(!cityOnly&&(!place||(place.source==='label'&&(!n||areaEdited||norm(n)===norm(searchCity.value.split(',')[0]))))&&searchCity.value.trim()){
+        const town=!areaEdited&&cityFromDescription(desc.value)?.precision==='region'?null:mapPointForCity(searchCity.value);
+        if(town)place=clean(town);
+        else if(areaEdited&&!countryQuestionCode(norm(searchCity.value)))return {error:t('Comune non riconosciuto o ambiguo. Scrivi città e Paese oppure usa «Cerca una città».','Town not found or ambiguous. Enter the city and country or use “Search for a city”.')};
+      }
       if(place?.source==='gps'){
         // Existing saved GPS coordinates stay attached if date/description are edited.
         const newPoint=base?.source!=='gps'||base.lat!==place.lat||base.lng!==place.lng||base.day!==place.day;
@@ -571,7 +607,7 @@
       }
       return {place,changed:JSON.stringify(place)!==JSON.stringify(base)};
     }
-    return {value};
+    return {value,readyForSave:()=>!cityOnly&&searchCity.value.trim()&&!globalThis.LannaWorldCities?loadGeographicIndex():Promise.resolve(true)};
   }
   const eur=v=>new Intl.NumberFormat(t('it-IT','en-IE'),{style:'currency',currency:'EUR'}).format(v);
   const fmtDate=d=>String(d||'').split('-').reverse().join('/');
@@ -706,7 +742,7 @@
   async function movementPlace(item){
     if(!item||typeof item!=='object')return null;
     const saved=clean(item.locationMapTest);
-    if(item.locationMapTest!=null&&saved?.source!=='label')return saved;
+    if(saved&&saved.source!=='city'&&saved.source!=='label')return saved;
     await loadGeographicIndex();
     return effectiveMapPlace(item);
   }

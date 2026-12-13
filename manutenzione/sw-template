@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.18","it":["L’analisi luoghi legge province spezzate anche senza CAP e dà priorità al nome completo del comune."],"en":["Place analysis reads split province codes without a postcode and prioritises the full municipality name."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.19","it":["Il comune nel campo di ricerca del negozio viene usato nella mappa anche senza coordinate esatte."],"en":["A recognised town in the shop search field can be shown on the map without exact shop coordinates."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

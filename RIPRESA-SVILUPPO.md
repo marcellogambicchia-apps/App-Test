@@ -117,3 +117,8 @@ Dire soltanto: «Riprendi Lanna App-Test dal file RIPRESA-SVILUPPO.md su GitHub 
 
 - L’analisi dà priorità al nome completo del comune nell’indice italiano, anche se una lettura iniziale trovava solo un nome all’interno. Regolata collisione tra il comune Temù e il nome della piattaforma Temu, mantenendo esclusi gli acquisti online. Test su tutti i 7.894 comuni dell’indice per nome e provincia.
 - Accetta la provincia spezzata senza CAP se può verificarla con il comune. Casello Giulianova–Mosciano associato a Mosciano Sant’Angelo solo nel formato Bancomat del casello, in base alla [scheda del Comune](https://www.comune.mosciano.te.it/vivere-il-comune-luoghi/mosciano-stazione/18-12.html). Gli altri nomi multipli restano ambigui. Nessun indice aggiuntivo o riscrittura d’archivio.
+
+## R13.19 — Comune della ricerca anche nella mappa
+
+- «Salva luogo» usa il centro del comune riconosciuto quando è compilato nel campo di ricerca e non è già stato scelto un punto preciso. Le ricerche esterne restano facoltative: il salvataggio non invia la causale.
+- La mappa usa anche un comune affidabile già ricavato per la ricerca e può completare un nome di comune precedentemente salvato senza coordinate. Nessuna riscrittura automatica dell’archivio e nessun elenco più grande.
