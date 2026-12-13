@@ -15,3 +15,6 @@ Collaudo 1.2.4T: 42 controlli di confronto anteprima e caricamento OCR simulato;
 ## Consolidamento 1.3.0T
 
 Base di consolidamento: ramo `1.2.9T-security-privacy`; non pubblicare sul repository Lanna. Rami 1.2.5T–1.2.9T inclusi nella storia di sviluppo. Conservare tutti i moduli P.I.A., le regole contabili, le chiavi dell'archivio e le dipendenze di sincronizzazione. I test sintetici non sostituiscono il collaudo Safari/iPhone. Eseguire anche `node manutenzione/audit-consolidamento.mjs` e tutti i test di regressione presenti in manutenzione. Non promuovere a stabile prima dell'approvazione e del collaudo generale.
+
+### R1 — categorie
+Ridotte da due a una le scansioni per aggiornare ciascun menu Entrate/Uscite; insieme Set per le icone senza alterare ordine o selezione. Verificati 576 casi sintetici di equivalenza e 73 blocchi script con parser V8 (non WebKit). Test ripetibile: `node manutenzione/test-consolidamento-categorie.mjs`. Nessuna rimozione di moduli P.I.A. o dipendenze condivise. Il peso HTML non diminuisce in modo significativo; la priorità e' evitare regressioni.
