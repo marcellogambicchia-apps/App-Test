@@ -310,11 +310,18 @@
     const status=make('p',null,'lsm-note');status.setAttribute('role','status');
     const name=input(controls,t('Nome del luogo','Place name'));
     name.placeholder=t('Es. Negozio o città','E.g. shop or city');
-    const cityLabel=make('label',t('Centro di una città (facoltativo)','City centre (optional)'));
-    const citySelect=make('select',null,'form-input');
-    const blank=make('option',t('Scegli una città','Choose a city'));blank.value='';citySelect.append(blank);
-    cities.forEach(([n])=>{const option=make('option',n);option.value=n;citySelect.append(option);});
-    cityLabel.append(citySelect);controls.append(cityLabel);
+    const cityLabel=make('label',t('Cerca una città','Search for a city'));
+    const citySearch=make('input',null,'form-input');
+    citySearch.type='search';citySearch.autocomplete='off';citySearch.maxLength=80;
+    citySearch.placeholder=t('Es. Caserta, Italia','E.g. Caserta, Italy');
+    const cityResults=make('div',null,'lsm-city-results lsm-editor-city-results');cityResults.hidden=true;
+    const cityFeedback=make('p',null,'lsm-note lsm-editor-city-feedback');cityFeedback.setAttribute('role','status');
+    cityLabel.append(citySearch);controls.append(cityLabel,cityFeedback,cityResults);
+    let cityTimer,cityRequest=0;
+    function closeCitySearch(clear=false){
+      ++cityRequest;clearTimeout(cityTimer);cityResults.replaceChildren();cityResults.hidden=true;cityFeedback.textContent='';
+      if(clear)citySearch.value='';
+    }
     const quick=make('div',null,'lsm-actions');
     const precise=make('details',null,'lsm-coordinates');
     precise.append(make('summary',t('Inserisci coordinate','Enter coordinates')));
@@ -354,14 +361,14 @@
             draw();setStatus(t('La posizione è troppo approssimativa. Riprova o scegli una città.','The location is too approximate. Try again or choose a city.'));return;
           }
           selected=clean({source:'gps',lat:+c.latitude.toFixed(5),lng:+c.longitude.toFixed(5),accuracy:Math.round(c.accuracy),day:requestDate,name:name.value});
-          latitude.value=longitude.value=citySelect.value='';draw();
+          latitude.value=longitude.value='';closeCitySearch(true);draw();
           setStatus(selected?t('Posizione da salvare ±','Position to save ±')+selected.accuracy+' m':t('Coordinate non valide.','Invalid coordinates.'));
         },notAvailable,{maximumAge:0,timeout:10000,enableHighAccuracy:true});
       }catch(e){notAvailable(e);}
     });
     const suggestionBox=make('div',null,'lsm-suggestion');
     const remove=button(t('Rimuovi luogo','Remove place'),()=>{
-      ++deviceRequest;pending=false;selected=null;citySelect.value=name.value=latitude.value=longitude.value='';
+      ++deviceRequest;pending=false;selected=null;name.value=latitude.value=longitude.value='';closeCitySearch(true);
       setStatus(t('Luogo rimosso dalla bozza. Conferma per salvare.','Place removed from the draft. Confirm to save.'));draw();
     });
     quick.append(locate,remove);
@@ -371,6 +378,7 @@
     const searchCity=input(web,t('Comune (facoltativo)','Town (optional)'));
     merchant.maxLength=searchCity.maxLength=75;
     merchant.autocomplete=searchCity.autocomplete='off';
+    merchant.placeholder=t('Es. nome del negozio','E.g. shop name');searchCity.placeholder=t('Es. Caserta, Italia','E.g. Caserta, Italy');
     const webNotice=make('p',t('Controlla il nome pubblico e la zona. La causale, la data e l’importo non vengono inviati.','Check the public name and area. The transaction description, date and amount are not sent.'),'lsm-note');
     const webFeedback=make('p',null,'lsm-note');webFeedback.setAttribute('role','status');
     const approval=make('div',null,'lsm-online-confirm');approval.hidden=true;
@@ -386,28 +394,30 @@
       if(!point){chosenStatus.textContent=t('Incolla due coordinate valide, per esempio 36.57, 136.66. I link brevi non si aprono qui.','Paste valid coordinates, for example 36.57, 136.66. Short links are not opened here.');return;}
       ++deviceRequest;pending=false;suggestionText=null;
       selected=clean({source:'coordinates',name:approvedName,...point});
-      name.value=approvedName;latitude.value=longitude.value=citySelect.value='';
+      name.value=approvedName;latitude.value=longitude.value='';closeCitySearch(true);
       chosenStatus.textContent=t('Posizione nella bozza. Tocca Salva o Conferma per aggiungerla al movimento.','Position added to the draft. Tap Save or Confirm to add it to the transaction.');
       draw();
     }),chosenStatus);
     const resetWeb=()=>{approval.replaceChildren();approval.hidden=true;webFeedback.textContent='';};
-    const loadHint=()=>{const draft=onlineLookupDraft(desc.value);merchant.value=draft?.merchant||'';searchCity.value=draft?.area||'';};
+    const loadHint=()=>{const draft=onlineLookupDraft(desc.value);merchant.value=draft?.merchant||'';searchCity.value=draft?.area||(selected?.source==='city'?selected.name:'');};
     loadHint();
     web.addEventListener('toggle',()=>{if(!web.open)resetWeb();});
     [merchant,searchCity].forEach(i=>i.addEventListener('input',resetWeb));
     const review=button(t('Controlla ricerca online','Review online search'),()=>{
       resetWeb();
       const url=placeSearch(merchant.value,searchCity.value);
-      if(!url){webFeedback.textContent=t('Scrivi solo il nome pubblico e la zona, senza numeri, importi o riferimenti bancari.','Enter only the public name and area, without numbers, amounts or banking references.');return;}
+      if(!url){webFeedback.textContent=!merchant.value.trim()?t('Scrivi il nome pubblico del negozio per cercarlo.','Enter the public shop name to search.'):t('Scrivi solo il nome pubblico e la zona, senza numeri, importi o riferimenti bancari.','Enter only the public name and area, without numbers, amounts or banking references.');if(!merchant.value.trim())merchant.focus();return;}
       const query=new URL(url).searchParams.get('query'), publicName=lookupText(merchant.value);
       approval.append(make('p',t('Solo questo testo verrà inviato a Google Maps:','Only this text will be sent to Google Maps:'),'lsm-note'),make('strong',query));
       const cancel=button(t('Annulla ricerca','Cancel search'),()=>{resetWeb();review.focus();});
-      const confirm=button(t('Apri Google Maps','Open Google Maps'),()=>{
-        if(approval.hidden||url!==placeSearch(merchant.value,searchCity.value))return;
-        globalThis.open(url,'_blank','noopener,noreferrer');
+      const confirm=make('a',t('Apri Google Maps','Open Google Maps'),'mini-btn lsm-primary lsm-maps-link');
+      confirm.href=url;confirm.target='_blank';confirm.rel='noopener noreferrer';
+      confirm.addEventListener('click',e=>{
+        if(approval.hidden||url!==placeSearch(merchant.value,searchCity.value)){e.preventDefault();return;}
         approvedName=publicName;chosenInput.value='';chosenStatus.textContent='';chosen.hidden=false;
-        resetWeb();
-      },'mini-btn lsm-primary');
+        // Let the browser open the actual link before removing it.
+        setTimeout(()=>{if(approval.contains(confirm))resetWeb();},0);
+      });
       approval.append(cancel,confirm);approval.hidden=false;cancel.focus();
     });
     web.append(webNotice,review,webFeedback,approval,chosen);
@@ -436,16 +446,44 @@
       draw();
     }
     desc.addEventListener('input',()=>{loadHint();resetWeb();approvedName='';chosen.hidden=true;updateControl();});date.addEventListener('input',updateControl);date.addEventListener('change',updateControl);
-    host.addEventListener('toggle',draw);
+    host.addEventListener('toggle',()=>{if(!host.open)closeCitySearch();draw();});
     name.addEventListener('input',draw);
     [latitude,longitude].forEach(i=>i.addEventListener('input',()=>{++deviceRequest;pending=false;draw();}));
-    citySelect.addEventListener('change',()=>{
-      ++deviceRequest;pending=false;
-      const city=cities.find(([n])=>n===citySelect.value);
-      if(!city){if(selected?.source==='city')selected=null;draw();return;}
-      suggestionText=null;name.value=city[0];selected={source:'city',name:city[0],lat:city[1],lng:city[2]};
-      latitude.value=longitude.value='';draw();
-      setStatus(t('Punto approssimativo: centro città.','Approximate point: city centre.'));
+    function useCity(place){
+      ++deviceRequest;pending=false;closeCitySearch();suggestionText=null;
+      name.value=place.name+', '+localCountryName(place.country);selected={source:'city',name:name.value,lat:place.lat,lng:place.lng};
+      latitude.value=longitude.value='';citySearch.value=place.name+', '+localCountryName(place.country);
+      cityFeedback.textContent=t('Centro città selezionato. Tocca Salva o Conferma.','City centre selected. Tap Save or Confirm.');
+      if(!searchCity.value.trim())searchCity.value=name.value;
+      citySearch.blur();draw();
+    }
+    function searchCityForEditor(){
+      closeCitySearch();
+      const request=cityRequest,value=citySearch.value;
+      if(norm(value.split(',')[0]).length<2)return;
+      cityTimer=setTimeout(async()=>{
+        cityFeedback.textContent=t('Cerco la città…','Looking for the city…');
+        const loaded=await loadGeographicIndex();
+        if(!host.isConnected||request!==cityRequest)return;
+        const results=editorCityMatches(value),duplicates=new Map();
+        for(const row of results){
+          const key=row.name+'|'+row.country;duplicates.set(key,(duplicates.get(key)||0)+1);
+        }
+        for(const row of results){
+          const suffix=duplicates.get(row.name+'|'+row.country)>1?' · '+row.lat.toFixed(3)+', '+row.lng.toFixed(3):'';
+          cityResults.append(button(row.name+', '+localCountryName(row.country)+suffix,()=>useCity(row),'mini-btn lsm-city-hit'));
+        }
+        cityResults.hidden=!results.length;
+        cityFeedback.textContent=results.length?t('Scegli la città corretta.','Choose the correct city.'):!loaded?t('Indice delle città non disponibile. Riprova.','City index unavailable. Try again.'):t(cityOnly?'Nessuna città trovata. Controlla il nome e il Paese.':'Nessuna città trovata. Puoi inserire le coordinate.','No city found. Check the name and country.');
+      },160);
+    }
+    citySearch.addEventListener('input',searchCityForEditor);
+    citySearch.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&(!cityResults.hidden||cityFeedback.textContent)){e.preventDefault();e.stopPropagation();closeCitySearch();}
+      else if(e.key==='Enter'||e.key==='ArrowDown'){
+        e.preventDefault();e.stopPropagation();
+        cityResults.querySelector('button')?.focus();
+      }
     });
     if(selected||suggestion(desc.value,archive?.(),skip))host.open=true;draw();
     function value(){
@@ -511,6 +549,25 @@
       document.head.append(script);
     }).then(ok=>{if(!ok)geographicLoad=null;return ok;});
     return geographicLoad;
+  }
+  let editorIndexSource=null,editorIndex=[];
+  function editorCityMatches(value){
+    const [city,country]=value.split(',',2).map(norm),table=globalThis.LannaWorldCities;
+    if(table!==editorIndexSource||!editorIndex.length){
+      editorIndexSource=table;editorIndex=[];
+      for(const [country,entries] of Object.entries(table||{}))
+        for(const [name,alias,lat,lng] of entries)editorIndex.push({country,name,lat,lng,n:norm(name),a:norm(alias)});
+      for(const [n,p] of bankCities)editorIndex.push({...p,n,a:'',country:'IT'});
+    }
+    const countries=country?new Set([...new Set(editorIndex.map(x=>x.country))].filter(c=>norm(c)===country||norm(localCountryName(c)).startsWith(country))):null;
+    const hit=editorIndex.filter(x=>(x.n.startsWith(city)||x.a.startsWith(city))&&(!countries||countries.has(x.country)));
+    hit.sort((a,b)=>Number(b.n===city||b.a===city)-Number(a.n===city||a.a===city)||Number(b.n.startsWith(city))-Number(a.n.startsWith(city))||a.n.length-b.n.length||a.name.localeCompare(b.name)||a.country.localeCompare(b.country));
+    const out=[];
+    for(const x of hit){
+      if(out.some(y=>y.n===x.n&&y.country===x.country&&Math.abs(y.lat-x.lat)<.015&&Math.abs(y.lng-x.lng)<.015))continue;
+      out.push(x);if(out.length===8)break;
+    }
+    return out;
   }
   async function movementPlace(item){
     if(!item||typeof item!=='object')return null;

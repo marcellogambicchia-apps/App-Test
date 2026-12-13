@@ -10,8 +10,8 @@ const HASH=Object.freeze({
   "./assets/lanna-map-report.js": "7239ce7801eeec50a684de9f1440e8407e44785866a8ace66387f42cfae8c2f3",
   "./assets/lanna-movement-deletions.mjs": "640db828cf9b8b55a92fc2655dc3f4bfbe1e9e325d217400cad151f731979eb3",
   "./assets/lanna-real-transfer-test.mjs": "6f4532ebd1dea5b8d4ad3e25557f111dce7e37775cec8806995fc6e8c754d259",
-  "./assets/lanna-spending-map.css": "32ed8455041bcc07eabc38ff967bb75cf647597f9556d65028344a265645483d",
-  "./assets/lanna-spending-map.js": "c94c219ed1e544bd9edf37db9a1474af4bfa3dbb7a602b3369fe1728847f770d",
+  "./assets/lanna-spending-map.css": "41ea89e7ea458028575eaa044064b5e3cf06dc5d08b5c2b8ec0218998ace43c9",
+  "./assets/lanna-spending-map.js": "d02d54082b636858c1e12b121288c9d7ca9691d8fc7e7e1023a5c4f06b472072",
   "./assets/lanna-sync-archive-boundary.mjs": "b46b0e2759aaad94018f7b5309791b1a5a090b05bc81dd9cadefb7fd294e3c30",
   "./assets/lanna-sync-browser-rounds.mjs": "a13ec83a7f3f74a8461b404c61e4e2aede8b6fa36a0fb25fe572fa3392d6af50",
   "./assets/lanna-sync-delta-engine.mjs": "5e67ea6b16d7d479368026034b6c06f75bcb21f4b7266f8c3de716de1911807c",
@@ -41,7 +41,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "d889a088f89dd760ee34fba7d65ddb5ae727801570ec7a705ca4c18469063335",
+  "./index.html": "150e32be8dae7992bffe4527aa981aacfe35c77e5b705d94e3ef15c6a1940810",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -81,8 +81,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="72a78656026e";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.9","it":["Il tasto Sono qui mostra subito lo stato della posizione e spiega perché non può usarla."],"en":["The location button shows its status and explains why a location cannot be used."]}
+const VERSION="1b902be4c3ca";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.10","it":["Cerca una città permette di digitare un luogo e scegliere anche città fuori dal vecchio elenco.","Il tasto Sono qui spiega quando non può usare la posizione."],"en":["Type a place to find cities beyond the former list.","The location button explains when it cannot use your location."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

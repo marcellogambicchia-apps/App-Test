@@ -76,3 +76,8 @@ Dire soltanto: «Riprendi Lanna App-Test dal file RIPRESA-SVILUPPO.md su GitHub 
 ## R13.9 — Riscontro visibile su «Sono qui»
 - Il tasto del luogo esplicita il motivo quando la data non è oggi o la causale è online; ricerca, permessi, precisione e scadenza compaiono subito sotto il pulsante. Se il browser non risponde entro 15 secondi sblocca il pulsante e ignora risposte tardive. Non si aggiunge una posizione senza conferma e non si cambia la mappa di riepilogo.
 - Verificati in Chromium con posizione simulata: salvataggio in bozza, data passata, permesso negato, precisione insufficiente, timeout e risultato tardivo. Non verificato il permesso del dispositivo di Marcello.
+
+## R13.10 — Cerca una città nel movimento
+- Campo digitabile per i luoghi di entrate e uscite. Usa l'indice GeoNames già presente in Lanna, senza inviare il testo al web. Nomi omonimi sono distinti; la selezione produce un centro città approssimativo nella bozza, salvato solo con l'azione già esistente. La ricerca della mappa principale e l'archivio non cambiano.
+- Riprodotto il menu fisso e verificato in Chromium il nuovo campo con Nantes, Paceco e una ricerca non trovata che non sovrascrive il luogo già selezionato. R13.9 conserva il riscontro visibile del GPS.
+- Completati anche il pannello movimento mobile (testata e Salva fermi, contenuto a scorrimento separato) e il link Google Maps nativo, che preserva la bozza quando si apre Maps in un'altra scheda. Solo i campi pubblici esplicitamente confermati vengono inviati a Maps. Flusso completo verificato con viewport mobile, rete Maps intercettata, ritorno dalla scheda e salvataggio in IndexedDB. Nessun test su iPhone fisico.

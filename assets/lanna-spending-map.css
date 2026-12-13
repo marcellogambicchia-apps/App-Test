@@ -123,3 +123,8 @@
 .lsm-map-retry{margin:6px 6px 0 0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .lsm-map-retry[aria-pressed='true']{background:#075dbd;color:#fff}
 .lsm-satellite img.leaflet-image-layer{max-width:none!important;pointer-events:none;user-select:none}
+
+.lsm-editor-city-results {position:static;max-height:200px;box-shadow:none}
+.lsm-editor-city-results[hidden],.lsm-editor-city-feedback:empty {display:none}
+.lsm-field .lsm-editor-city-results .lsm-city-hit {min-height:44px}
+.lsm-actions .lsm-maps-link {display:inline-flex;align-items:center;min-height:44px;text-decoration:none}

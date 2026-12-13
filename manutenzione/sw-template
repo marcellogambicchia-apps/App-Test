@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.9","it":["Il tasto Sono qui mostra subito lo stato della posizione e spiega perché non può usarla."],"en":["The location button shows its status and explains why a location cannot be used."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.10","it":["Cerca una città permette di digitare un luogo e scegliere anche città fuori dal vecchio elenco.","Il tasto Sono qui spiega quando non può usare la posizione."],"en":["Type a place to find cities beyond the former list.","The location button explains when it cannot use your location."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
