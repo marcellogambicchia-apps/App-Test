@@ -39,7 +39,7 @@
    if(!line)return null;
    try{
      const p=JSON.parse(line);
-     if(typeof p?.version!=='string'||!/^\d+\.\d+\.\d+T?$/.test(p.version))return null;
+     if(typeof p?.version!=='string'||!/^\d+\.\d+\.\d+T?(?: R\d+(?:\.\d+)*)?$/.test(p.version))return null;
      const list=key=>Array.isArray(p[key])?p[key].filter(x=>typeof x==='string'&&x.trim()&&x.length<=160).slice(0,3):[];
      return {version:p.version,it:list('it'),en:list('en')};
    }catch{return null;}
