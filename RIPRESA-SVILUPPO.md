@@ -72,3 +72,7 @@ Dire soltanto: «Riprendi Lanna App-Test dal file RIPRESA-SVILUPPO.md su GitHub 
 ## R13.8 — Andamento stipendio
 - La richiesta generale in P.I.A. unisce gli accrediti della categoria Stipendio e il netto dei cedolini non rappresentati da un accredito dello stesso mese e importo. Le metriche del cedolino restano separate. La vista di una banca esclude i documenti non associati; le richieste esplicite a movimenti o cedolini mantengono le rispettive fonti.
 - Verificati: regressione mirata, tutti i 20 script di regressione, audit (111 controlli), cache riproducibile e domanda reale in Chromium con archivio di prova. Nessuna modifica allo schema o all'archivio. Lanna stabile non inclusa. Verifiche iPhone fisico e pubblicazione non implicite in questi esiti.
+
+## R13.9 — Riscontro visibile su «Sono qui»
+- Il tasto del luogo esplicita il motivo quando la data non è oggi o la causale è online; ricerca, permessi, precisione e scadenza compaiono subito sotto il pulsante. Se il browser non risponde entro 15 secondi sblocca il pulsante e ignora risposte tardive. Non si aggiunge una posizione senza conferma e non si cambia la mappa di riepilogo.
+- Verificati in Chromium con posizione simulata: salvataggio in bozza, data passata, permesso negato, precisione insufficiente, timeout e risultato tardivo. Non verificato il permesso del dispositivo di Marcello.

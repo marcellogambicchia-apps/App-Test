@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.8","it":["Andamento stipendio unisce accrediti e cedolini senza contare due volte lo stesso importo."],"en":["Salary trends combine credits and payslips without double-counting the same salary."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.9","it":["Il tasto Sono qui mostra subito lo stato della posizione e spiega perché non può usarla."],"en":["The location button shows its status and explains why a location cannot be used."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

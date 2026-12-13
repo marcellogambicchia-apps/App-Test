@@ -332,13 +332,27 @@
       if(!navigator.geolocation){setStatus(t('Posizione non disponibile su questo dispositivo.','Location is not available on this device.'));return;}
       const request=++deviceRequest, requestDate=date.value;pending=true;
       setStatus(t('Cerco la posizione…','Finding your location…'));draw();
-      const notAvailable=(e)=>{if(request!==deviceRequest||!host.isConnected)return;pending=false;draw();setStatus(e?.code===1?t('Accesso non consentito. Puoi indicare il luogo a mano.','Access denied. Enter the place manually instead.'):t('Posizione non trovata. Puoi indicare il luogo a mano.','Location not found. Enter the place manually instead.'));};
+      let timer;
+      const finish=()=>{
+        clearTimeout(timer);
+        if(request!==deviceRequest||!host.isConnected||!pending)return false;
+        pending=false;return true;
+      };
+      const notAvailable=e=>{
+        if(!finish())return;
+        draw();
+        if(e?.code===1)setStatus(t('Accesso alla posizione non consentito. Controlla i permessi di Safari o dell’app.','Location access denied. Check the permissions for Safari or the app.'));
+        else if(e?.code===3)setStatus(t('La posizione non è arrivata in tempo. Riprova o scegli una città.','Location timed out. Try again or choose a city.'));
+        else setStatus(t('Posizione non trovata. Riprova o scegli una città.','Location not found. Try again or choose a city.'));
+      };
+      timer=setTimeout(()=>notAvailable({code:3}),15000);
       try{
         navigator.geolocation.getCurrentPosition(({coords:c})=>{
-          if(request!==deviceRequest||!host.isConnected)return;
-          pending=false;
+          if(!finish())return;
           if(lockReason()||date.value!==requestDate){draw();setStatus(t('Data o descrizione modificata: posizione non usata.','Date or description changed: location was not used.'));return;}
-          if(!finite(c?.accuracy,0,1000)){notAvailable();return;}
+          if(!finite(c?.accuracy,0,1000)){
+            draw();setStatus(t('La posizione è troppo approssimativa. Riprova o scegli una città.','The location is too approximate. Try again or choose a city.'));return;
+          }
           selected=clean({source:'gps',lat:+c.latitude.toFixed(5),lng:+c.longitude.toFixed(5),accuracy:Math.round(c.accuracy),day:requestDate,name:name.value});
           latitude.value=longitude.value=citySelect.value='';draw();
           setStatus(selected?t('Posizione da salvare ±','Position to save ±')+selected.accuracy+' m':t('Coordinate non valide.','Invalid coordinates.'));
@@ -398,7 +412,7 @@
     });
     web.append(webNotice,review,webFeedback,approval,chosen);
     if(cityOnly){controls.append(status);name.parentElement.hidden=true;}
-    else controls.append(quick,note,precise,suggestionBox,web,status,caption);
+    else controls.append(quick,status,note,precise,suggestionBox,web,caption);
     function drawSuggestion(){
       suggestionBox.replaceChildren();
       if(!host.open||selected||name.value.trim()||latitude.value.trim()||longitude.value.trim())return;
@@ -407,7 +421,7 @@
         button(found.precision==='region'?t('Usa posizione approssimativa','Use approximate location'):found.source==='city'?t('Usa il centro del comune','Use town centre'):t('Usa questo luogo','Use this place'),()=>{++deviceRequest;pending=false;selected=found;suggestionText=norm(desc.value);name.value=found.name;draw();}));
     }
     function draw(){
-      locate.disabled=pending||!!lockReason();
+      locate.disabled=pending;
       const why=lockReason();
       note.textContent=why||t('Usa il GPS solo se sei nel luogo della spesa. Il sistema può usare servizi di posizione propri; Lanna non invia il luogo.','Use GPS only at the place of purchase. Your system may use its own location services; Lanna does not send the location.');
       remove.hidden=!selected&&!name.value.trim()&&!latitude.value.trim()&&!longitude.value.trim()&&!pending;
