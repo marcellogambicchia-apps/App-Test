@@ -1,0 +1,14 @@
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import assert from 'node:assert/strict';
+const read=p=>readFileSync(new URL('../assets/'+p,import.meta.url),'utf8');
+const registry=JSON.parse(read('lanna-italy-municipalities.json'));
+const box={fetch:async()=>({ok:true,json:async()=>registry}),setTimeout,clearTimeout};
+runInNewContext(read('lanna-world-place-index.js')+'\n'+read('lanna-spending-map.js'),box);
+const map=box.LannaSpendingMap;
+const movements=registry.map(([name,province])=>Object.freeze({desc:'ESERCENTE '+name+' '+province+' IT — VISA',category:'Trasporti'}));
+await map.analyzeMunicipalities(movements);
+const out=await Promise.all(movements.map(row=>map.movementPlace(row)));
+const missing=registry.flatMap(([n,pr],i)=>out[i]?.city===n?[]:[[n,pr,out[i]?.city??null]]);
+assert.equal(missing.length,0,JSON.stringify(missing.slice(0,20)));
+console.log('PASS: '+registry.length+' comuni italiani riconosciuti per nome e provincia.');

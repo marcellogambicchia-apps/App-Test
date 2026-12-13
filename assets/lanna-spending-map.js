@@ -121,7 +121,10 @@
   }
   function parseCardPlace(desc){
     const table=globalThis.LannaWorldCountries;
-    if(!table||typeof desc!=='string'||desc.length>4096||online(desc))return null;
+    if(!table||typeof desc!=='string'||desc.length>4096)return null;
+    // The accented municipality Temù is not the online merchant Temu.
+    const localTemu=/(?<![\p{L}\p{N}])temù\s+(?:bs|\(bs\))\s+(?:it|ita|italia)\b/iu;
+    if(online(desc.replace(localTemu,'COMUNE BS IT')))return null;
     const bancomat=/^([\s\S]+)(?:[—–]|\s+-\s+)\s*(?:pagamento|pag\.?)\s+bancomat\s*$/iu.exec(desc.trim());
     if(bancomat){
       // Parse the complete merchant/address block. Banking metadata after it
@@ -129,9 +132,16 @@
       const merchant=/^pag(?:amento)?\.?\s+del\s+\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s+(?:ora\s+\d{1,2}:\d{2}\s+)?presso\s*:\s*(.+)$/iu.exec(bancomat[1].trim().replace(/\s+/gu,' '));
       const metadata=/\s+(?:carta\s+(?:n(?:um(?:ero)?)?\.?\s*)?(?:[*x•]\s*){2,}\d{1,6}\b|(?:num(?:ero)?\s*\.?\s+)?r\s*i\s*f\s*\.?\s+(?:della\s+)?transazione\b)/iu;
       const streetBlock=merchant?.[1].split(metadata,1)[0].trim();
-      // PDF extraction can separate the two province letters too. Require a
-      // complete CAP before recombining them and retain the province check.
-      const splitProvince=streetBlock&&/^(.+?)\s+\d(?:\s*\d){4}\s+(?:([a-z])(?:\s*\.\s*|\s+)([a-z])\.?|\(\s*([a-z])(?:\s*\.\s*|\s+)([a-z])\.?\s*\))\s+(?:it|ita|italia)$/iu.exec(streetBlock);
+      // Verified toll-station alias, not a preference between the towns in
+      // its name. Municipality source: https://www.comune.mosciano.te.it/vivere-il-comune-luoghi/mosciano-stazione/18-12.html
+      const tollName=norm(streetBlock).replace(/\bgiul ianova\b/g,'giulianova').replace(/\bm osciano\b/g,'mosciano');
+      if(/^giulianova mosciano (?:s angelo|sant angelo)(?: giulianova mosciano (?:s angelo|sant angelo|s))*$/.test(tollName)){
+        return {country:'IT',tokens:['casello','mosciano','sant','angelo'],province:'te'};
+      }
+      // PDF extraction can separate the province letters even without a CAP.
+      // Keep requiring a municipality found in that exact province. If a
+      // postcode token is present here, it must have all five digits.
+      const splitProvince=streetBlock&&/^(.+?\p{L})(?:\s+\d(?:\s*\d){4})?\s+(?:([a-z])(?:\s*\.\s*|\s+)([a-z])\.?|\(\s*([a-z])(?:\s*\.\s*|\s+)([a-z])\.?\s*\))\s+(?:it|ita|italia)$/iu.exec(streetBlock);
       if(splitProvince)return {country:'IT',tokens:norm(splitProvince[1]).split(' '),province:(splitProvince[2]||splitProvince[4]).toLowerCase()+(splitProvince[3]||splitProvince[5]).toLowerCase()};
       const address=streetBlock&&/^(.+?)\s+(?:\d{1,5}\s+){0,3}([a-z]{2}|\([a-z]{2}\))\s+(?:it|ita|italia)$/iu.exec(streetBlock);
       if(address)return {country:'IT',tokens:norm(address[1]).split(' '),province:address[2].replace(/[()]/g,'').toLowerCase()};
@@ -652,7 +662,7 @@
     })().catch(error=>{municipalityLoad=null;throw error;});
     return municipalityLoad;
   }
-  function italianCandidate(parsed,index){
+  function italianCandidate(parsed,index,allowMention=true){
     const tokens=parsed.tokens.slice();
     let province=parsed.province;
     if(!province&&tokens.length>1&&index.provinces.has(tokens.at(-1)))province=tokens.pop();
@@ -662,12 +672,12 @@
       const applicable=province?hits.filter(x=>x.province.toLowerCase()===province):hits;
       return applicable.length===1?applicable[0]:null;
     }
-    return soleCityMention(tokens,'IT',key=>{
+    return allowMention?soleCityMention(tokens,'IT',key=>{
       const hits=index.names.get(key);
       if(!hits)return undefined;
       const applicable=province?hits.filter(x=>x.province.toLowerCase()===province):hits;
       return applicable.length===1?applicable[0]:applicable.length?null:undefined;
-    });
+    }):null;
   }
   async function analyzeMunicipalities(items,isActive=()=>true){
     const index=await loadMunicipalities(),found=new Set();
@@ -676,13 +686,17 @@
       if(i&&i%180===0)await new Promise(r=>setTimeout(r,0));
       if(!isActive())break;
       const item=items[i], existing=effectiveMapPlace(item);
-      if(existing&&existing.source!=='label')continue;
+      const saved=clean(item.locationMapTest);
+      if(item.locationMapTest!=null&&saved?.source!=='label')continue;
       const parsed=parseCardPlace(item.desc);
       if(parsed?.country!=='IT')continue;
-      const candidate=italianCandidate(parsed,index);
-      if(!candidate)continue;
-      const saved=clean(item.locationMapTest);
-      if(!compatibleLabel(saved,candidate.name,'IT'))continue;
+      // A municipality listed at the address suffix can correct a previous
+      // inferred shorter name. Never move a saved point or override it with a
+      // weaker interior mention.
+      const hadPoint=existing&&existing.source!=='label';
+      const candidate=italianCandidate(parsed,index,!hadPoint);
+      if(!candidate||!compatibleLabel(saved,candidate.name,'IT'))continue;
+      if(hadPoint&&existing.city===candidate.name&&existing.country==='IT')continue;
       const place={source:'city',city:candidate.name,name:candidate.name+', '+localCountryName('IT'),lat:candidate.lat,lng:candidate.lng,country:'IT',approximate:true,municipalArea:true};
       analyzedMunicipalities.set(item,{desc:item.desc,saved:JSON.stringify(saved),place});
       found.add(candidate.name+'|'+candidate.province);movements++;
