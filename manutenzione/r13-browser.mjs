@@ -23,9 +23,14 @@ const server=http.createServer(async(req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port, app=origin+'/App-Test/?walletpro_check=r13ci';
+async function poll(page,predicate,timeout=60000){
+  const deadline=Date.now()+timeout;
+  do{if(await page.evaluate(predicate))return;await new Promise(r=>setTimeout(r,150));}while(Date.now()<deadline);
+  throw Error('Timeout waiting for archive state');
+}
 async function boot(page){
   await page.goto(app,{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>window.LannaDBPrimary?.canWrite||document.querySelector('#lannaPrimaryFault'),null,{timeout:60000});
+  await poll(page,()=>!!window.LannaDBPrimary?.canWrite||!!document.querySelector('#lannaPrimaryFault'));
   const fault=await page.locator('#lannaPrimaryFault').textContent({timeout:1000}).catch(()=>null);
   assert.equal(fault,null,'Startup fault: '+fault);
   await page.evaluate(async()=>{await window.LannaDBPrimary.flush();if(!await window.LannaDBPrimary.check())throw Error('archive not verified');});
@@ -88,7 +93,7 @@ async function scenario(engine,name){
     const before=await live(page);
     // Simulate interruption while a temporary block is durable, before final commit.
     await page.evaluate(()=>{window.LannaDBPrimary.stageImportRowsR13([{date:'2026-01-01',type:'expense',amount:9,desc:'CRASH',category:'Altro'}],()=>new Promise(()=>{}));});
-    await page.waitForFunction(async()=>{const r=await new Promise((ok,fail)=>{const q=indexedDB.open('LannaAppTestArchivioLocaleV1');q.onerror=()=>fail(q.error);q.onsuccess=()=>{const d=q.result,t=d.transaction('snapshots'),k=t.objectStore('snapshots').getAllKeys();t.oncomplete=()=>{d.close();ok(k.result)}}});return r.some(k=>String(k).startsWith('r13-stage-'));});
+    await poll(page,async()=>{const r=await new Promise((ok,fail)=>{const q=indexedDB.open('LannaAppTestArchivioLocaleV1');q.onerror=()=>fail(q.error);q.onsuccess=()=>{const d=q.result,t=d.transaction('snapshots'),k=t.objectStore('snapshots').getAllKeys();t.oncomplete=()=>{d.close();ok(k.result)}}});return r.some(k=>String(k).startsWith('r13-stage-'));});
     await page.close();page=await context.newPage();await boot(page);
     assert.equal((await stages(page)).length,0);
     assert.equal((await live(page)).keys[MAIN],before.keys[MAIN]);
