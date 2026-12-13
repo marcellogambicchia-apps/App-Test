@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.14","it":["Le causali Bancomat riconoscono città e provincia anche quando il PDF spezza il riferimento della transazione."],"en":["Debit card descriptions now recognise cities even with split transaction references in the PDF."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.15","it":["Le causali Bancomat riconoscono il comune anche se il CAP è spezzato e manca la sigla della provincia."],"en":["Debit card descriptions now recognise cities with a split postal code and no province code."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

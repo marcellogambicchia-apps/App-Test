@@ -105,10 +105,14 @@
       // Parse the complete merchant/address block. Banking metadata after it
       // does not change the location, including PDF splits such as "R if.".
       const merchant=/^pag(?:amento)?\.?\s+del\s+\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s+(?:ora\s+\d{1,2}:\d{2}\s+)?presso\s*:\s*(.+)$/iu.exec(bancomat[1].trim().replace(/\s+/gu,' '));
-      const metadata=/\s+(?:carta\s+(?:n(?:um(?:ero)?)?\.?\s*)?(?:[*x•]\s*){2,}\d{1,6}\b|(?:num(?:ero)?\.?\s+)?r\s*i\s*f\.?\s+(?:della\s+)?transazione\b)/iu;
+      const metadata=/\s+(?:carta\s+(?:n(?:um(?:ero)?)?\.?\s*)?(?:[*x•]\s*){2,}\d{1,6}\b|(?:num(?:ero)?\s*\.?\s+)?r\s*i\s*f\s*\.?\s+(?:della\s+)?transazione\b)/iu;
       const streetBlock=merchant?.[1].split(metadata,1)[0].trim();
       const address=streetBlock&&/^(.+?)\s+(?:\d{1,5}\s+){0,3}([a-z]{2}|\([a-z]{2}\))\s+(?:it|ita|italia)$/iu.exec(streetBlock);
-      return address?{country:'IT',tokens:norm(address[1]).split(' '),province:address[2].replace(/[()]/g,'').toLowerCase()}:null;
+      if(address)return {country:'IT',tokens:norm(address[1]).split(' '),province:address[2].replace(/[()]/g,'').toLowerCase()};
+      // Province may be omitted. Require the complete five-digit CAP before
+      // the country, even if a PDF split its digits across several lines.
+      const postal=streetBlock&&/^(.+?)\s+\d(?:\s*\d){4}\s+(?:it|ita|italia)$/iu.exec(streetBlock);
+      return postal?{country:'IT',tokens:norm(postal[1]).split(' ')}:null;
     }
     const split=desc.trim().split(/\s*[—–]\s*|\s+-\s+/);
     if(split.length<2)return null;

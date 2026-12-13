@@ -98,3 +98,8 @@ Dire soltanto: «Riprendi Lanna App-Test dal file RIPRESA-SVILUPPO.md su GitHub 
 ## R13.14 — Lettura causali Bancomat
 - La causale viene letta per intero per separare la parte del negozio dai riferimenti della carta e della transazione. Le sillabe separate dal PDF (es. «R if.») non fanno più scartare l’indirizzo. Il comune deve essere coerente con la sigla di provincia; una città nel riferimento bancario non è un luogo d’acquisto. Nessuna riscrittura dell’archivio.
 - Caso Napoli riprodotto e verificato con riferimento spezzato, CAP, varianti di provincia e casi negativi. Gli indici geografici restano invariati.
+
+## R13.15 — CAP senza provincia nelle causali Bancomat
+
+- Legge il comune prima del CAP di cinque cifre anche se il PDF separa le cifre, con o senza sigla della provincia. Se indicata, la provincia resta vincolante. Il riferimento bancario, anche con punteggiatura separata, non entra nella ricerca.
+- Verifica automatica con Marcianise, Napoli, separazioni diverse del CAP ed esclusione dei dati bancari e degli acquisti online. Nessuna riscrittura dell’archivio.
