@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R6: riconoscimento del conto nei comandi P.I.A., contesto bancario e formule senza sostituzione automatica del conto.","Collaudo generale e Safari ancora necessari; versione stabile invariata."],"en":["R6: account names in P.I.A. queries, bank context and formula widgets without automatic account replacement.","Full regression and Safari testing still required; stable release unchanged."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R7: recupero tastiera e navigazione, aggiornamento con verifica del Service Worker e protezione delle bozze.","Cache offline più resiliente; collaudo Safari e iPhone ancora necessario."],"en":["R7: keyboard and navigation recovery, verified Service Worker updates and draft protection.","More resilient offline cache; Safari and iPhone testing still required."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
@@ -20,7 +20,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  await self.skipWaiting();}catch(e){await caches.delete(CACHE);throw e;}
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const key of await caches.keys())if(key!==CACHE&&key.startsWith(PREFIX))await caches.delete(key);
+ for(const key of await caches.keys())if(key!==CACHE&&key.startsWith(PREFIX)){try{await caches.delete(key);}catch(_){/* A failed cleanup must not prevent activation of the verified release. */}}
  await self.clients.claim();
 })()));
 async function range(response,value) {
@@ -40,7 +40,7 @@ self.addEventListener('fetch',event=>{
  if(!p)return;
  event.respondWith((async()=>{
   const cache=await caches.open(CACHE),k=absolute(p);let hit=await cache.match(k);
-  if(!hit){try{hit=await load(p);await cache.put(k,hit.clone());}catch{return new Response('Risorsa non disponibile',{status:503});}}
+  if(!hit){try{hit=await load(p);}catch{return new Response('Risorsa non disponibile',{status:503});}try{await cache.put(k,hit.clone());}catch(_){/* The network response was integrity-verified; quota failure must not discard it. */}}
   const r=req.headers.get('Range');return r&&p.endsWith('.mp4')?range(hit,r):hit;
  })());
 });

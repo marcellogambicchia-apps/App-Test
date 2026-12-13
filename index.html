@@ -21,7 +21,7 @@ Object.defineProperty(window,'LannaAppTestStorageKeys',{value:()=>keys().map(k=>
 <script id="lanna-app-test-storage-guard">if(!window.LannaAppTestIsolated){document.open();document.write("<h1>App Test: archivio isolato non disponibile</h1>");document.close();}</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="App Test">
-<meta name="lanna-web-release" content="fa9a125c10e8">
+<meta name="lanna-web-release" content="427d0b31fcce">
 <meta name="theme-color" content="#FFF3E8">
 <script id="lanna-ios-home-navigation">
 if (navigator.standalone === true && /\biPhone\b/.test(navigator.userAgent) &&
@@ -14849,7 +14849,7 @@ function bankBudgetKeyboardGeometryC(containerBottom, viewportBottom, nativeBott
 (function(){
  const selector='input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=color]):not([type=range]):not([type=date]):not([type=time]),textarea,[contenteditable=true]';
  let nativeHeight=0,base=0,frame=0,last=null;const root=document.documentElement;
- const eligible=e=>e?.matches?.(selector)&&!e.disabled&&!e.readOnly&&!e.closest('#bankBudgetMenuC,.lwp-settings-dialog,#lannaWebPinGate');
+ const eligible=e=>e?.matches?.(selector)&&!e.disabled&&!e.readOnly&&!e.closest('#bankBudgetMenuC,.lwp-settings-dialog,#lannaWebPinGate,#lannaPaForm');
  function scroller(e){for(let n=e.parentElement;n&&n!==document.body;n=n.parentElement){const st=getComputedStyle(n);if(/auto|scroll/.test(st.overflowY)&&(n.scrollHeight>n.clientHeight+1||n.matches('.bank-panel-c,#lannaPaConversation,.container')))return n;}return document.scrollingElement;}
  function measure(){frame=0;const e=document.activeElement;if(!eligible(e)){root.style.removeProperty('--lanna-kb-cover-f61');document.body.classList.remove('lanna-kb-f61');last=null;return;}const vv=window.visualViewport,bottom=Math.min(vv?vv.offsetTop+vv.height:window.innerHeight,nativeHeight?Math.max(0,base-nativeHeight):window.innerHeight);const cover=Math.max(0,Math.ceil(window.innerHeight-bottom));const open=nativeHeight>0||cover>75;document.body.classList.toggle('lanna-kb-f61',open);root.style.setProperty('--lanna-kb-cover-f61',open?cover+'px':'0px');if(!open)return;const sc=scroller(e);const rect=e.getBoundingClientRect(),box=sc?.getBoundingClientRect();const top=Math.max(vv?.offsetTop||0,box?.top||0)+12,lower=Math.min(bottom,box?.bottom||bottom)-16;let delta=rect.bottom>lower?rect.bottom-lower:rect.top<top?rect.top-top:0;if(delta&&sc)sc.scrollTop+=delta;last=e;}
  const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure);};
@@ -16853,12 +16853,14 @@ window.lannaPABasicSubmit=raw=>send(raw);
 (function(){'use strict';
  var nativeHeight=0, nativeShown=false, pending=0, sawOverlap=false, closing=false;
  var web=!window.Capacitor?.isNativePlatform?.(), restingHeight=0, restingWidth=0, webKeyboard=false;
+ function clearWebGeometry(){document.body?.classList.remove('pa32-keyboard-open','lanna-pa-web-keyboard','pa30-keyboard-open','pa31-keyboard-open');for(const key of ['--pa-web-panel-top','--pa-web-panel-height','--pa32-form-top','--pa32-examples-top','--pa32-status-top','--pa96-chat-height'])document.documentElement.style.removeProperty(key);}
  function position(){
   pending=0;
+  if(document.hidden){clearWebGeometry();return;}
   var view=document.getElementById('view-pa'),input=document.getElementById('lannaPaInput');
   var form=document.getElementById('lannaPaForm'),examples=view&&view.querySelector('.lanna-pa-examples');
   var status=document.getElementById('lannaPaMicStatus'),tab=document.querySelector('body > .tab-bar');
-  if(!view||!input||!form||!examples||!tab||!view.classList.contains('active')){document.body.classList.remove('pa32-keyboard-open','lanna-pa-web-keyboard');webKeyboard=false;restingHeight=0;return;}
+  if(!view||!input||!form||!examples||!tab||!view.classList.contains('active')){clearWebGeometry();webKeyboard=false;restingHeight=0;nativeHeight=0;nativeShown=false;sawOverlap=false;closing=false;return;}
   var vv=window.visualViewport;
   var screenBottom=window.innerHeight;
   var visualBottom=vv?vv.offsetTop+vv.height:screenBottom;
@@ -16874,13 +16876,13 @@ window.lannaPABasicSubmit=raw=>send(raw);
   if(web){
    var width=window.innerWidth, visibleHeight=vv?vv.height:screenBottom;
    if(width!==restingWidth){restingWidth=width;restingHeight=0;webKeyboard=false;}
-   if(!restingHeight)restingHeight=Math.max(screenBottom,document.documentElement.clientHeight);
+   if(!restingHeight)restingHeight=Math.max(screenBottom,document.documentElement.clientHeight,visibleHeight);
    var lost=Math.max(restingHeight-visibleHeight,restingHeight-screenBottom,visualOverlap);
-   if(!focused&&!webKeyboard)restingHeight=Math.max(screenBottom,document.documentElement.clientHeight);
+   if(!focused&&!webKeyboard&&visualOverlap<36)restingHeight=Math.max(screenBottom,document.documentElement.clientHeight,visibleHeight);
    // WebKit can shrink both viewports or scroll the visual viewport as it focuses an input.
    webKeyboard=(focused||webKeyboard)&&lost>125&&(!vv||Math.abs((vv.scale||1)-1)<.01);
    open=webKeyboard;
-   if(!open&&!focused)restingHeight=Math.max(screenBottom,document.documentElement.clientHeight);
+   if(!open&&!focused&&visualOverlap<36)restingHeight=Math.max(screenBottom,document.documentElement.clientHeight,visibleHeight);
   }
   if(web&&open){
    // The panel is absolute in the document, not fixed in a viewport WebKit can pan.
@@ -16891,6 +16893,7 @@ window.lannaPABasicSubmit=raw=>send(raw);
    document.documentElement.style.setProperty('--pa-web-panel-top',Math.round(top)+'px');
    document.documentElement.style.setProperty('--pa-web-panel-height',Math.max(0,Math.floor(height))+'px');
   }
+  if(web&&!open){document.documentElement.style.removeProperty('--pa-web-panel-top');document.documentElement.style.removeProperty('--pa-web-panel-height');}
   document.body.classList.toggle('lanna-pa-web-keyboard',web&&open);
   document.body.classList.toggle('pa32-keyboard-open',open);
   document.body.classList.remove('pa30-keyboard-open','pa31-keyboard-open');
@@ -16907,7 +16910,9 @@ window.lannaPABasicSubmit=raw=>send(raw);
   var conversation=document.getElementById('lannaPaConversation');
   if(conversation){var top=conversation.getBoundingClientRect().top;var available=Math.max(0,Math.floor(examplesTop-top-12));document.documentElement.style.setProperty('--pa96-chat-height',available+'px');}
  }
- function schedule(){if(!pending)pending=requestAnimationFrame(position)}
+ function schedule(){if(!document.hidden&&!pending)pending=requestAnimationFrame(position)}
+ function suspend(){if(pending)cancelAnimationFrame(pending);pending=0;nativeHeight=0;nativeShown=false;sawOverlap=false;closing=false;webKeyboard=false;restingHeight=0;restingWidth=0;clearWebGeometry();}
+ function visibility(){if(document.hidden)suspend();else resume();}
  function show(info){nativeHeight=Math.max(0,Number(info&&info.keyboardHeight)||0);nativeShown=true;closing=false;schedule();setTimeout(schedule,120)}
  function hide(){
   nativeHeight=0;nativeShown=false;sawOverlap=false;closing=true;
@@ -16915,13 +16920,14 @@ window.lannaPABasicSubmit=raw=>send(raw);
  }
  function resume(){if(document.activeElement!==document.getElementById('lannaPaInput'))hide();else schedule();}
  window.addEventListener('pageshow',resume);
+ window.addEventListener('pagehide',suspend);
  window.addEventListener('lanna:e71-resumed',resume);
  if(window.visualViewport){visualViewport.addEventListener('resize',schedule);visualViewport.addEventListener('scroll',schedule)}
  window.addEventListener('resize',schedule);
  if(window.ResizeObserver){var observeComposer=function(){var f=document.getElementById('lannaPaForm');if(f)new ResizeObserver(schedule).observe(f);};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',observeComposer,{once:true});else observeComposer();}
  document.addEventListener('focusin',function(event){if(event.target.id==='lannaPaInput')closing=false;schedule();});
  document.addEventListener('focusout',function(event){if(event.target.id==='lannaPaInput')hide();else schedule();});
- document.addEventListener('click',schedule);document.addEventListener('visibilitychange',schedule);
+ document.addEventListener('click',schedule);document.addEventListener('visibilitychange',visibility);
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',schedule);else schedule();
  window.LannaKeyboardEvents103F.subscribe(show,hide);
 })();
@@ -22130,7 +22136,7 @@ html.lanna-ios-home > body > nav.tab-bar {
   if (!document.documentElement.classList.contains('lanna-ios-home')) return;
   const viewport = window.visualViewport;
   const orientation = window.matchMedia('(orientation: portrait)');
-  const keyboardClasses = ['lanna-keyboard-open', 'lanna-pa-web-keyboard', 'lanna-kb-f61'];
+  const keyboardClasses = ['lanna-keyboard-open', 'lanna-pa-web-keyboard', 'lanna-kb-f61','pa32-keyboard-open','bank-budget-keyboard-c'];
   const editSelector = 'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="range"]),textarea,select,[contenteditable]:not([contenteditable="false"])';
   let until = 0;
   let frame = 0;
@@ -22157,6 +22163,9 @@ html.lanna-ios-home > body > nav.tab-bar {
     retries = [120, 350, 800, 1500].map(delay => setTimeout(queue, delay));
     queue();
   }
+  function suspend(){until=0;retries.forEach(clearTimeout);retries=[];if(frame)window.cancelAnimationFrame(frame);frame=0;}
+  window.addEventListener('pagehide',suspend);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();});
   window.addEventListener('orientationchange', rotated, {passive: true});
   if (orientation.addEventListener) orientation.addEventListener('change', rotated);
   else orientation.addListener?.(rotated);

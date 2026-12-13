@@ -35,3 +35,7 @@ Per grafici finanziari e andamenti di movimenti, conservare l’identificativo d
 
 ### R6 — P.I.A. e formule multibanca
 Riconoscimento dei nomi dei conti configurati e perimetro mantenuto nelle continuazioni riconosciute. Analisi avanzate e formule usano i conti selezionati; rimosso il cambio automatico del conto durante il ridisegno dei widget. Grafici con stessa categoria e periodo possono essere salvati separatamente per conto. Test: `node manutenzione/test-consolidamento-pia-banche.mjs`. Collaudo dei flussi chat e interfaccia su Safari ancora necessario; nessuna modifica alle chiavi o ai dati finanziari.
+
+
+### R7 — Safari, tastiera e aggiornamento offline
+Sospensione e ripristino della geometria della chat su pagehide/visibilitychange, eliminazione delle correzioni generiche in conflitto con il compositore, annullamento dei timer di rotazione. Zoom manuale mantenuto. Aggiornamento consentito solo con archivio verificato, nessuna bozza aperta e controller Service Worker della release richiesta. La risposta di rete verificata resta utilizzabile se la scrittura in cache fallisce; errori di pulizia della cache non impediscono l'attivazione. Test: `node manutenzione/test-consolidamento-safari.mjs`. Test sintetici V8: non equivalgono a collaudo Safari, iPhone, PWA installata o misurazione RAM. Nessuna modifica alle chiavi di archivio o alla versione stabile.

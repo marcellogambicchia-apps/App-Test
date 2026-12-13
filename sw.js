@@ -28,7 +28,7 @@ const HASH=Object.freeze({
   "./assets/lanna-web-pin.css": "2d4815ba5a7a0409cfef6b19ae04e4bcb11fa7512b7ac3d36ab09cd7aaae3177",
   "./assets/lanna-web-pin.mjs": "9261ac6901c44e45bd74ae63243593e7fa1cf236f1d63ead6b44093e20947fa8",
   "./assets/lanna-web-push.js": "96bb27e6e2f26471f3fd09546b90a3f592e41fbd6295856e3a38648be074aae6",
-  "./assets/lanna-web.js": "665134e1afe491cdabecd471f8bd316f48c314007654497130c4859400cc6a43",
+  "./assets/lanna-web.js": "a337e8c83da6b2cd3800beb049db5862abcb70ce15629092b4132a2107ae753f",
   "./assets/lanna-welcome-profile.mjs": "f51b9c61876782b4037da6ea6e72b37b2267345211e6a59eb06406fa550324e8",
   "./assets/lanna-wifi-lab.css": "4b9721620e314c0f61f92ddc7c9e2aaeaff599607806b948230368d5bcdc125c",
   "./assets/lanna-wifi-pages.js": "ab444b258ff70f8cf4cd370155eea9a474b89a3aef76f63f8a37484162feef44",
@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "9194078033310b2f570ed906f30496d8e47278e883bd99b6be197cbd1f8ffd81",
+  "./index.html": "0c5d1c37341288713afcdd9448746a8e3fec42f2107170fa4dc43acc6778988d",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="fa9a125c10e8";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R6: riconoscimento del conto nei comandi P.I.A., contesto bancario e formule senza sostituzione automatica del conto.","Collaudo generale e Safari ancora necessari; versione stabile invariata."],"en":["R6: account names in P.I.A. queries, bank context and formula widgets without automatic account replacement.","Full regression and Safari testing still required; stable release unchanged."]}
+const VERSION="427d0b31fcce";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R7: recupero tastiera e navigazione, aggiornamento con verifica del Service Worker e protezione delle bozze.","Cache offline più resiliente; collaudo Safari e iPhone ancora necessario."],"en":["R7: keyboard and navigation recovery, verified Service Worker updates and draft protection.","More resilient offline cache; Safari and iPhone testing still required."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
@@ -103,7 +103,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  await self.skipWaiting();}catch(e){await caches.delete(CACHE);throw e;}
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
- for(const key of await caches.keys())if(key!==CACHE&&key.startsWith(PREFIX))await caches.delete(key);
+ for(const key of await caches.keys())if(key!==CACHE&&key.startsWith(PREFIX)){try{await caches.delete(key);}catch(_){/* A failed cleanup must not prevent activation of the verified release. */}}
  await self.clients.claim();
 })()));
 async function range(response,value) {
@@ -123,7 +123,7 @@ self.addEventListener('fetch',event=>{
  if(!p)return;
  event.respondWith((async()=>{
   const cache=await caches.open(CACHE),k=absolute(p);let hit=await cache.match(k);
-  if(!hit){try{hit=await load(p);await cache.put(k,hit.clone());}catch{return new Response('Risorsa non disponibile',{status:503});}}
+  if(!hit){try{hit=await load(p);}catch{return new Response('Risorsa non disponibile',{status:503});}try{await cache.put(k,hit.clone());}catch(_){/* The network response was integrity-verified; quota failure must not discard it. */}}
   const r=req.headers.get('Range');return r&&p.endsWith('.mp4')?range(hit,r):hit;
  })());
 });
