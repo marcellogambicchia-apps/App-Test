@@ -1,0 +1,32 @@
+import {readFileSync} from 'node:fs';
+export function testMemoryNavigation(html){
+ let n=0;const check=(x,m)=>{if(!x)throw Error(m);n++;};
+ const timer=html.match(/let navigationTimer=null;document\.addEventListener\('click',function\(e\)\{[^\n]+?\},80\)\}\);/)[0];
+ let clicks,queue=[],rendered=0,settingsCount=0;
+ new Function('document','setTimeout','render','settings',timer)({addEventListener:(k,fn)=>clicks=fn},fn=>{queue.push(fn);return queue.length},()=>rendered++,()=>settingsCount++);
+ const target={closest:()=>true};
+ for(let i=0;i<100;i++)clicks({target});
+ check(queue.length===1,'one timer per burst');queue.shift()();check(rendered===1&&settingsCount===1,'one render/settings cycle');
+ clicks({target:{closest:()=>false}});check(queue.length===0,'unrelated click ignored');
+ clicks({target});check(queue.length===1,'new navigation still scheduled');queue.shift()();check(rendered===2,'second render');
+ const obs=html.match(/const observedViews = new Set\(lists\.map[\s\S]*?\.observe\(view, \{attributes: true, attributeFilter: \['class'\]\}\);\n  \}/)[0];
+ let registered=[],scheduled=0,closed=0;
+ const row={},view={classList:{contains:()=>false},contains:x=>x===row},other={classList:{contains:()=>true},contains:()=>false};
+ new Function('lists','MutationObserver','openRow','reveal','schedule',obs)([view,view,other,null].map(v=>({closest:()=>v})),class{constructor(fn){this.fn=fn}observe(v){registered.push([v,this.fn])}},row,()=>closed++,()=>scheduled++);
+ check(registered.length===2,'one observer per distinct view');
+ registered[0][1]();check(closed===1&&scheduled===1,'inactive view closes selected row');registered[1][1]();check(closed===1&&scheduled===2,'active view stays open');
+ const cleanup=html.match(/if \(openRow && !openRow\.isConnected\) reveal\(null\);/)[0];
+ let current={isConnected:false};new Function('openRow','reveal',cleanup)(current,()=>current=null);check(current===null,'detached movement released');
+ current={isConnected:true};new Function('openRow','reveal',cleanup)(current,()=>current=null);check(current!==null,'connected row retained');
+ const anchorCleanup=html.match(/if\(!anchor\)return;if\(!chat\.contains\(anchor\)\)\{anchor=null;follow=false;if\(spacer\?\.parentNode===chat\)spacer\.remove\(\);spacer=null;return;\}/)[0];
+ let removed=0;const chat={contains:()=>false};
+ const testAnchor=new Function('chat','spacer','anchor','follow','try{'+anchorCleanup+'}finally{return {anchor,follow,spacer}}');
+ let result=testAnchor(chat,{parentNode:chat,remove:()=>removed++},{},true);check(result.anchor===null&&result.spacer===null&&!result.follow&&removed===1,'removed chat anchor and spacer released');
+ result=testAnchor({contains:()=>true},{},{},true);check(result.anchor!==null&&result.follow,'existing chat anchor retained');
+ const watch=html.match(/function watchModals\(\)\{modals\.disconnect\(\);[^\n]+?\}\n/)[0];
+ let nodes=[{id:1},{id:2}],watched=new Set(),disconnects=0;
+ const watchModals=new Function('modals','document',watch+';return watchModals')({disconnect(){disconnects++;watched.clear()},observe(x){watched.add(x)}},{querySelectorAll:()=>nodes});
+ watchModals();check(watched.size===2,'initial dialogs observed');const old=nodes[0];nodes=[nodes[1],{id:3}];watchModals();check(watched.size===2&&!watched.has(old)&&disconnects===2,'removed dialog no longer observed');
+ return n;
+}
+console.log('Memoria e navigazione: '+testMemoryNavigation(readFileSync(new URL('../index.html',import.meta.url),'utf8'))+' controlli superati.');
