@@ -33,3 +33,17 @@ jobs:
             echo "::endgroup::"
           done
           exit "$status"
+  browser-r13:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test runner
+        run: npm install --no-save --package-lock=false playwright@1.51.1
+      - name: Install test browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Test real App-Test archive
+        run: node manutenzione/r13-browser.mjs
