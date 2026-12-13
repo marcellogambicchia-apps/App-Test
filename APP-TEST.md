@@ -33,3 +33,8 @@ Tutte le prove fisiche critiche superate, archivi invariati, revisione finale de
 - Capsule coerenti con l'anteprima documenti; conferma verde, annulla rosso, solo saldo blu, annullamento ultima importazione a capsula. Pulsanti prima dell’elenco movimenti.
 - Scrittura delle chiavi che si riducono prima di quelle che crescono: riduce il picco transitorio della quota, senza cambiare il contenuto o rimuovere chiavi per fare spazio. Messaggio italiano/inglese di quota con ripristino verificato.
 - Non risolve il limite permanente di localStorage: il collaudo con estratti conto grandi e l’eventuale eliminazione della dipendenza dalla cache sincrona restano necessari. Non promuovere a stabile.
+
+
+## R12 — diagnosi acquisizione bloccata
+- Prima della verifica duplicati compare un messaggio e viene ceduto il controllo al browser. Durante la conferma sono mostrate le fasi di preparazione, cache, scrittura, verifica, aggiornamento interfaccia e controllo finale. In caso di errore o verifica incerta è impedita la riconferma dalla stessa anteprima. Le verifiche contabili e IndexedDB restano invariate.
+- Rimosso il secondo aggiornamento di storico e selezione anno dopo il successo, già effettuato dal percorso verificato. Il collo di bottiglia effettivo non è ancora riprodotto su WebKit; la quota permanente localStorage non è risolta.

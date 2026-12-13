@@ -21,7 +21,7 @@ Object.defineProperty(window,'LannaAppTestStorageKeys',{value:()=>keys().map(k=>
 <script id="lanna-app-test-storage-guard">if(!window.LannaAppTestIsolated){document.open();document.write("<h1>App Test: archivio isolato non disponibile</h1>");document.close();}</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="App Test">
-<meta name="lanna-web-release" content="bfa534fe6cd9">
+<meta name="lanna-web-release" content="fd569bc26292">
 <meta name="theme-color" content="#FFF3E8">
 <script id="lanna-ios-home-navigation">
 if (navigator.standalone === true && /\biPhone\b/.test(navigator.userAgent) &&
@@ -12323,18 +12323,22 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
     if(!token&&crypto?.getRandomValues){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;const h=Array.from(a,x=>x.toString(16).padStart(2,'0')).join('');token=h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);}
     return undo.plan(state,next,oldDocs,newDocs,{at,kind,rulesOrLogos,shared:universalUndoShared(),token})||{v:1,at,kind,reason:'identity'};
   }
-  async function universalImportVerified(writes,next){
+  async function universalImportVerified(writes,next,onPhase=()=>{}){
     const db=window.LannaDBPrimary;
     if(stabilityMainCorrupt||!db?.canWrite)throw Error('Archivio non disponibile: nessuna modifica eseguita.');
     if(next&&!window.walletProBackup22.validMain(next))throw Error('Struttura finanziaria non valida: nessuna modifica eseguita.');
     // Synchronous staging puts the journal and the financial changes in the
     // same authoritative archive revision. No success before flush/readback.
     if(typeof db.stageVerifiedKeys!=='function')throw Error('Scrittura verificata non disponibile.');
+    onPhase('cache');
     db.stageVerifiedKeys(writes.map(([key,value])=>[key,JSON.stringify(value)]));
     if(next){state=next;movementListRevisionR25++;}
+    onPhase('write');
     await db.flush();
+    onPhase('verify');
     if(!await db.check())throw Error('Archivio non verificato. Non ripetere l’operazione.');
     if(next){
+      onPhase('render');
       window.dispatchEvent(new Event('walletpro:data-changed'));
       syncYearDropdown();renderDashboard();renderSpese();renderEntrate();renderStorico();bankRefreshC();
     }
@@ -12591,7 +12595,36 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
     const balanceOnly=bankBtnC(tr('Registra solo per il saldo','Record for the balance only'),actions,()=>commit('balance'));
     balanceOnly.classList.add('lanna-import-review-action','lanna-import-review-data');
     function setActionVisible(button,show){button.hidden=!show;button.style.display=show?'':'none';}
+    let confirmingR12=false,uncertainR12=false;
+    const phaseLabelsR12={
+      precheck:['Controllo movimenti e duplicati…','Checking transactions and duplicates…'],
+      prepare:['Preparazione del lotto e dello storico…','Preparing batch and history…'],
+      cache:['Controllo della memoria locale…','Checking local storage…'],
+      write:['Scrittura nell’archivio IndexedDB…','Writing to the IndexedDB archive…'],
+      verify:['Verifica del salvataggio…','Verifying the saved data…'],
+      render:['Dati verificati. Aggiornamento delle schermate…','Data verified. Refreshing views…'],
+      final:['Verifica finale dell’archivio…','Final archive check…']
+    };
+    let phaseR12='precheck';
+    const phaseMessageR12=()=>tr(...phaseLabelsR12[phaseR12]);
+    function setPhaseR12(key){phaseR12=key;feedback.textContent=phaseMessageR12();}
     async function commit(mode){
+      if(confirmingR12||uncertainR12||busy||(mode==='balance'?balanceOnly.disabled||balanceOnly.hidden:save.disabled||save.hidden))return;
+      confirmingR12=true;actions.setAttribute('aria-busy','true');
+      setPhaseR12('precheck');
+      try{
+        await window.LannaImportProgress.yieldUI();
+        if(!host.isConnected)return;
+        await commitValidatedR12(mode);
+      }catch(e){
+        uncertainR12=true;save.disabled=true;balanceOnly.disabled=true;
+        feedback.textContent=tr('Operazione da verificare. Fase: ','Operation needs verification. Phase: ')+phaseMessageR12()+' '+String(e?.message||e);
+      }finally{
+        confirmingR12=false;actions.removeAttribute('aria-busy');
+        if(!uncertainR12&&feedback.textContent===phaseMessageR12())feedback.textContent=tr('Controlla i movimenti e conferma quando sei pronto.','Review the transactions and confirm when ready.');
+      }
+    }
+    async function commitValidatedR12(mode){
       if(busy||(mode==='balance'?balanceOnly.disabled||balanceOnly.hidden:save.disabled||save.hidden))return;
       const bankId=bankEntryIdC(account),current=duplicatesFor(bankId),valid=rows.every((r,i)=>!checked(r,i,current[i])||universalIso(r.date)&&Number.isFinite(r.amount)&&r.amount>0&&r.desc&&r.category);overlapMap=new Map(documents.map(d=>[d,window.LannaStatementF62.cardOverlaps(d,state,bankId)]));
       if(rows.some(r=>decision(r)==='review')||!valid||current.some((x,i)=>x.duplicate!==shown[i]?.duplicate)){refresh();feedback.textContent='L’archivio o i dati sono cambiati. Controlla nuovamente i doppioni.';return;}
@@ -12613,11 +12646,14 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
       const historyBreakdown={duplicates:skippedDupe,settlements:excludedSettlements.length,pending,notSelected,otherStatus};
       busy=true;host.inert=true;save.disabled=true;
       const progress=window.LannaImportProgress.begin('Salvataggio estratto conto','Movimenti e saldo');
+      const phase=key=>{setPhaseR12(key);window.LannaImportProgress.step(progress,'Salvataggio estratto conto',phaseMessageR12());};
       const controls=['universalPickFiles','universalPickFolder','settingsImportBankC'].map(id=>document.getElementById(id)).filter(Boolean),wasDisabled=controls.map(c=>c.disabled);controls.forEach(c=>c.disabled=true);
       try{
       if(bankBusyC||universalUndoBusy)throw Error('Attendi il completamento dell’operazione in corso.');
       bankBusyC=true;
       try{
+        phase('prepare');
+        await window.LannaImportProgress.yieldUI();
         const next=JSON.parse(JSON.stringify(state));
         if(documents.some(d=>d.mappedBank106!==undefined&&d.mappedBank106!==bankId))throw Error('La banca è cambiata. Riapri il file per associarlo al conto corretto.');
         core.apply(next,chosen,bankId,update?final:null,excludedSettlements,learned);
@@ -12629,11 +12665,12 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
         const writes=[[STORAGE_KEY,next]];
         if(journal)writes.push([window.LannaImportUndoV1.KEY,journal]);
         if(historyWrite)writes.push(historyWrite);
-        await universalImportVerified(writes,next);
+        await universalImportVerified(writes,next,phase);
       }finally{bankBusyC=false;}
       const resultSummary=summaryCounts(chosen.length+(chosen.length===1?' movimento aggiunto':' movimenti aggiunti'),skippedDupe,excludedSettlements.length,notSelected,overrides);
-      if(!await window.LannaImportProgress.saved(progress,'Estratto conto acquisito',resultSummary,!!issues.length)){feedback.textContent='Salvataggio da verificare. Non ripetere l’acquisizione.';return;}host.replaceChildren();universalElement('strong','✓ Estratto conto acquisito',host);universalElement('p',resultSummary+(update?' · saldo aggiornato':'')+' · nessuna scheda tecnica',host);statusNotes(host);syncYearDropdown();renderStorico();
-      }catch(e){window.LannaImportProgress.fail(progress,'Salvataggio da verificare. Non ripetere.');feedback.textContent=e.message;}finally{busy=false;host.inert=false;controls.forEach((c,i)=>c.disabled=wasDisabled[i]);}
+      phase('final');
+      if(!await window.LannaImportProgress.saved(progress,'Estratto conto acquisito',resultSummary,!!issues.length)){uncertainR12=true;feedback.textContent='Salvataggio da verificare. Non ripetere l’acquisizione.';return;}host.replaceChildren();universalElement('strong','✓ Estratto conto acquisito',host);universalElement('p',resultSummary+(update?' · saldo aggiornato':'')+' · nessuna scheda tecnica',host);statusNotes(host);
+      }catch(e){uncertainR12=true;window.LannaImportProgress.fail(progress,'Salvataggio da verificare. Non ripetere.');feedback.textContent=tr('Fase: ','Phase: ')+phaseMessageR12()+' '+String(e?.message||e);}finally{busy=false;host.inert=false;if(uncertainR12){save.disabled=true;balanceOnly.disabled=true;}controls.forEach((c,i)=>c.disabled=wasDisabled[i]);}
     }
     function refresh(){let id;try{id=bankEntryIdC(account);}catch(e){save.disabled=true;balanceOnly.disabled=true;setActionVisible(balanceOnly,false);feedback.textContent=e.message;return;}
       const reset=lastBank!==id;if(reset){rows.forEach((r,i)=>{delete r.settlementChoiceF64;rowsUI[i].remember.checked=false;});}
@@ -12690,8 +12727,8 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
       const unchanged=rows.every((r,i)=>r.source==='card-pdf'||JSON.stringify([r.date,r.type,r.amount])===original[i])&&!rows.some(r=>decision(r)==='skip'||decision(r)==='review');const b=bankFindC(id);balance.hidden=!final||!b;balCheck.disabled=!final||!b||!unchanged||!bankDateValidC(final.date)||!!(b?.balanceC?.date>final.date);if(balCheck.disabled)balCheck.checked=false;balNote.textContent=balCheck.disabled?'Saldo non aggiornabile: dati modificati, data non valida o saldo più recente.':'Saldo finale del conto '+bankBalanceMoneyC(final?.cents)+' al '+bankBalanceDateC(final?.date)+' (facoltativo, non include nuovamente i dettagli delle carte).';const balanceAction=!n&&!invalid&&!pendingReview&&balanceOnlyAllowed(id,n,exclusions(),balCheck.checked);
       if(feedback.nextElementSibling!==actions||actions.nextElementSibling!==list){host.insertBefore(feedback,list);host.insertBefore(actions,list);}
       close.textContent=n?tr('Annulla','Cancel'):closeLabel();
-      setActionVisible(save,!!n);save.disabled=busy||invalid||pendingReview>0||!n;
-      setActionVisible(balanceOnly,balanceAction);balanceOnly.disabled=busy||!balanceAction;
+      setActionVisible(save,!!n);save.disabled=uncertainR12||busy||invalid||pendingReview>0||!n;
+      setActionVisible(balanceOnly,balanceAction);balanceOnly.disabled=uncertainR12||busy||!balanceAction;
       feedback.textContent=pendingReview?pendingReview+' possibili riepiloghi da verificare: apri le righe e scegli.':invalid?'Correggi i campi non validi prima di confermare.':n?'Apri un movimento per selezionarlo o modificarlo.':balanceAction?'Puoi chiudere senza salvare, oppure registrare i dati solo per il saldo della banca.':'Puoi chiudere senza modificare l’archivio.';
     }
     account.addEventListener('change',()=>{lastBank=Symbol();rowsUI.forEach(ui=>ui.override.checked=false);balCheck.checked=false;refresh();});balCheck.addEventListener('change',refresh);refresh();

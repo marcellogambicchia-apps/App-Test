@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "0da3d57a5624fa76228a52571bc0b1669ad517ba74dd5b03a9243619853de2bb",
+  "./index.html": "325cb6e9d33bb634fe2ba79f16fb3a5e0647b94be97afea2a2b8caf1cb509fa8",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="bfa534fe6cd9";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R11: capsule di acquisizione e annullamento, azioni sopra l’elenco.","Ridotto il picco di quota durante il salvataggio; limite persistente ancora da collaudare."],"en":["R11: pill-shaped import and undo controls, actions above the list.","Reduced transient storage quota pressure; persistent quota limit still needs testing."]}
+const VERSION="fd569bc26292";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R12: acquisizione con fasi di salvataggio visibili e protezione dalla riconferma.","Ridotto un ridisegno ridondante; limite localStorage e prestazioni reali ancora da verificare."],"en":["R12: visible save phases and duplicate-confirmation protection.","Removed redundant redraw; storage quota and real performance still need testing."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

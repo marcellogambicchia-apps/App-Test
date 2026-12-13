@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R11: capsule di acquisizione e annullamento, azioni sopra l’elenco.","Ridotto il picco di quota durante il salvataggio; limite persistente ancora da collaudare."],"en":["R11: pill-shaped import and undo controls, actions above the list.","Reduced transient storage quota pressure; persistent quota limit still needs testing."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R12: acquisizione con fasi di salvataggio visibili e protezione dalla riconferma.","Ridotto un ridisegno ridondante; limite localStorage e prestazioni reali ancora da verificare."],"en":["R12: visible save phases and duplicate-confirmation protection.","Removed redundant redraw; storage quota and real performance still need testing."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
