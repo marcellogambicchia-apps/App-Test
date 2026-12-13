@@ -102,12 +102,13 @@
     if(!table||typeof desc!=='string'||desc.length>500||online(desc))return null;
     const bancomat=/^([\s\S]+)(?:[—–]|\s+-\s+)\s*(?:pagamento|pag\.?)\s+bancomat\s*$/iu.exec(desc.trim());
     if(bancomat){
-      // The city is in the merchant's address, not the method or card reference.
-      // Accept only the explicit format: merchant, town, terminal digits,
-      // province, Italy, then an optional masked card and reference trailer.
+      // Parse the complete merchant/address block. Banking metadata after it
+      // does not change the location, including PDF splits such as "R if.".
       const merchant=/^pag(?:amento)?\.?\s+del\s+\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s+(?:ora\s+\d{1,2}:\d{2}\s+)?presso\s*:\s*(.+)$/iu.exec(bancomat[1].trim().replace(/\s+/gu,' '));
-      const address=merchant&&/^(.+?)\s+\d{1,5}(?:\s+\d{1,5}){0,2}\s+([a-z]{2})\s+it(?:a)?(?:\s+carta\s+n(?:um)?\.?\s*[*x]{2,}\d{1,6}(?:\s+num\.?\s+rif\.?\s+transazione\s+[a-z0-9]{1,32})?)?$/iu.exec(merchant[1]);
-      return address?{country:'IT',tokens:norm(address[1]).split(' '),province:address[2].toLowerCase()}:null;
+      const metadata=/\s+(?:carta\s+(?:n(?:um(?:ero)?)?\.?\s*)?(?:[*x•]\s*){2,}\d{1,6}\b|(?:num(?:ero)?\.?\s+)?r\s*i\s*f\.?\s+(?:della\s+)?transazione\b)/iu;
+      const streetBlock=merchant?.[1].split(metadata,1)[0].trim();
+      const address=streetBlock&&/^(.+?)\s+(?:\d{1,5}\s+){0,3}([a-z]{2}|\([a-z]{2}\))\s+(?:it|ita|italia)$/iu.exec(streetBlock);
+      return address?{country:'IT',tokens:norm(address[1]).split(' '),province:address[2].replace(/[()]/g,'').toLowerCase()}:null;
     }
     const split=desc.trim().split(/\s*[—–]\s*|\s+-\s+/);
     if(split.length<2)return null;
