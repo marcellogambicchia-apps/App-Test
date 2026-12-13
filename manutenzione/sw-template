@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.2.6T","it":["Movimenti ricorrenti: indice dell’archivio costruito soltanto quando necessario.","Chat e conferma azzeramento: ridotti gli aggiornamenti grafici ridondanti."],"en":["Recurring transactions: archive index built only when needed.","Chat and reset confirmation: fewer redundant UI updates."]}
+// LANNA_RELEASE_NOTES {"version":"1.2.7T","it":["Navigazione: osservatori condivisi e aggiornamenti grafici ravvicinati raggruppati.","Chat e Movimenti: rilascio dei riferimenti a elementi rimossi; pulizia delle osservazioni dei dialoghi."],"en":["Navigation: shared observers and coalesced chart updates.","Chat and Transactions: release removed element references and clean up dialog observations."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
