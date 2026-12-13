@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "63f0a521b6263d0cd91c974c00e8f7aab1f38c11f0d17e256e5cb50aefc37226",
+  "./index.html": "e228b5c2d45a370f4b2e931de5377e90e4e40399a528e3f33daa16fd12235de3",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="r13-1-prep";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.1","it":["Preparazione a blocchi da 500; salvataggio verificato R12 mantenuto. Migrazione IndexedDB esclusiva non ancora completata."],"en":["500-row preparation batches; R12 verified commit retained. IndexedDB-only migration pending."]}
+const VERSION="r13-2-idb";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.2","it":["Migrazione web verificata all’avvio, cache finanziaria volatile, preparazione IndexedDB a blocchi e conferma con verifica archivio. Candidata non ancora collaudata su browser."],"en":["Verified startup migration, volatile financial cache, IndexedDB staging and verified commit. Browser testing pending."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
