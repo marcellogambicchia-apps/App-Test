@@ -47,3 +47,8 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
       - name: Test real App-Test archive
         run: node manutenzione/r13-browser.mjs
+      - name: Experimental stricter script CSP (real App-Test)
+        continue-on-error: true
+        env:
+          LANNA_STRICT_CSP: '1'
+        run: node manutenzione/r13-browser.mjs
