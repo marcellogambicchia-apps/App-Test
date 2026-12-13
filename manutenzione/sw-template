@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R2: un solo caricamento Excel condiviso, recupero dopo errore; rimosse due funzioni private senza riferimenti.","Candidata tecnica: collaudo generale e verifica Safari ancora necessari."],"en":["R2: one shared Excel loader with retry after errors; removed two unreferenced private functions.","Technical candidate: full regression and Safari testing still required."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R3: testo licenze separato dall'HTML, consultabile su richiesta anche offline.","Candidata tecnica: collaudo generale e verifica Safari ancora necessari."],"en":["R3: licence text removed from the initial HTML and loaded on demand, including offline.","Technical candidate: full regression and Safari testing still required."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
