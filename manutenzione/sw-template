@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.2.4T","it":["Anteprima importazioni: ricerche indicizzate per fatture e stipendi, regole duplicate invariate.","OCR locale: un solo caricamento condiviso della libreria, gestione errori e nuovo tentativo."],"en":["Import preview: indexed bill and payroll searches, unchanged duplicate rules.","Local OCR: shared library load, error handling and retry."]}
+// LANNA_RELEASE_NOTES {"version":"1.2.5T","it":["Avvio protetto: gestione delle eccezioni dell’interfaccia e attesa limitata per l’apertura dell’archivio.","Diagnostica tecnica locale con errori ripetuti raggruppati e senza messaggi o stack contenenti dati personali."],"en":["Protected startup: UI exception handling and bounded archive opening.","Local technical diagnostics with repeated errors grouped and no raw messages or stack traces."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
