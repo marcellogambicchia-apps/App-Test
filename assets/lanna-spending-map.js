@@ -129,6 +129,10 @@
       const merchant=/^pag(?:amento)?\.?\s+del\s+\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\s+(?:ora\s+\d{1,2}:\d{2}\s+)?presso\s*:\s*(.+)$/iu.exec(bancomat[1].trim().replace(/\s+/gu,' '));
       const metadata=/\s+(?:carta\s+(?:n(?:um(?:ero)?)?\.?\s*)?(?:[*x•]\s*){2,}\d{1,6}\b|(?:num(?:ero)?\s*\.?\s+)?r\s*i\s*f\s*\.?\s+(?:della\s+)?transazione\b)/iu;
       const streetBlock=merchant?.[1].split(metadata,1)[0].trim();
+      // PDF extraction can separate the two province letters too. Require a
+      // complete CAP before recombining them and retain the province check.
+      const splitProvince=streetBlock&&/^(.+?)\s+\d(?:\s*\d){4}\s+(?:([a-z])(?:\s*\.\s*|\s+)([a-z])\.?|\(\s*([a-z])(?:\s*\.\s*|\s+)([a-z])\.?\s*\))\s+(?:it|ita|italia)$/iu.exec(streetBlock);
+      if(splitProvince)return {country:'IT',tokens:norm(splitProvince[1]).split(' '),province:(splitProvince[2]||splitProvince[4]).toLowerCase()+(splitProvince[3]||splitProvince[5]).toLowerCase()};
       const address=streetBlock&&/^(.+?)\s+(?:\d{1,5}\s+){0,3}([a-z]{2}|\([a-z]{2}\))\s+(?:it|ita|italia)$/iu.exec(streetBlock);
       if(address)return {country:'IT',tokens:norm(address[1]).split(' '),province:address[2].replace(/[()]/g,'').toLowerCase()};
       // Province may be omitted. Require the complete five-digit CAP before

@@ -108,3 +108,7 @@ Dire soltanto: «Riprendi Lanna App-Test dal file RIPRESA-SVILUPPO.md su GitHub 
 
 - Legge l’intero blocco esercente delle causali carta con Paese riconosciuto, anche quando contiene trattini interni. Se il formato non colloca la città alla fine, cerca un comune univoco fra le parole intere, inclusi i nomi composti. Conserva il filtro provincia, non tratta riferimenti bancari e nomi di strade come comuni, e non sceglie tra risultati ambigui.
 - I caselli come Caserta Sud sono associati al comune, non alla posizione esatta dell’uscita. Posizioni confermate e archivio non modificati.
+
+## R13.17 — Sigle provincia spezzate nelle causali Bancomat
+
+- Legge sigle separate da spazi, ritorni a capo o punti se precedute da un CAP completo, e verifica la provincia del comune nell’indice caricato con Analizza luoghi. Coperto il caso Mosciano Sant’Angelo, senza modifiche all’archivio.
