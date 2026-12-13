@@ -21,7 +21,7 @@ Object.defineProperty(window,'LannaAppTestStorageKeys',{value:()=>keys().map(k=>
 <script id="lanna-app-test-storage-guard">if(!window.LannaAppTestIsolated){document.open();document.write("<h1>App Test: archivio isolato non disponibile</h1>");document.close();}</script>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="App Test">
-<meta name="lanna-web-release" content="427d0b31fcce">
+<meta name="lanna-web-release" content="705bdad4f16a">
 <meta name="theme-color" content="#FFF3E8">
 <script id="lanna-ios-home-navigation">
 if (navigator.standalone === true && /\biPhone\b/.test(navigator.userAgent) &&
@@ -1696,6 +1696,12 @@ function validateImportKeys(keys){
   const n=Number(value);
   return Number.isFinite(n)&&Math.abs(n)<=1e11;
  }
+ for(const key of ['lamiabp_payslip_details_v1','lamiabp_utility_details_v1','lamiabp_document_field_rules_v1','lanna_intelligence_learning_v1']){
+  if(keys[key]===undefined)continue;let value;try{value=JSON.parse(keys[key]);}catch(_){throw Error('Archivio aggiuntivo non leggibile: '+key);}
+  const rules=key==='lanna_intelligence_learning_v1';
+  if(rules?(!obj(value)||Object.values(value).some(v=>typeof v!=='string')):(!Array.isArray(value)||value.some(v=>!obj(v))))throw Error('Struttura archivio aggiuntivo non valida: '+key);
+ }
+ for(const b of main.banksC||[]){const balance=b.balanceC;if(balance===undefined||balance===null)continue;if(!obj(balance)||!validDate(balance.date)||!Number.isSafeInteger(balance.cents))throw Error('Saldo bancario non valido nel backup');if(balance.snapshot!==undefined&&(!obj(balance.snapshot)||Object.entries(balance.snapshot).some(([k,v])=>! /^-?\d+$/.test(k)||!Number.isSafeInteger(Number(k))||!Number.isSafeInteger(v)||v<0)))throw Error('Riferimento saldo bancario non valido nel backup');}
  for(const [name,rows] of [['Uscite',main.expenses],['Entrate',main.bankIncomeEntries||[]]]){
   const first=rows.findIndex(r=>!validDate(r.date)||!validAmount(r.amount));
   if(first!==-1){
@@ -1734,6 +1740,7 @@ async function restoreChecked(keys,{legacy=false,bridge=false,reset=false}={}){
  validateKeys(old);
  const target=legacy?Object.assign(Object.fromEntries(Object.entries(old).filter(([k])=>bridge?!/^(lamiabp_|walletpro_|lanna_)/.test(k):!legacyKey(k))),keys):keys;
  validateKeys(target);
+ if(!primary.isSQLite&&typeof primary.restoreWebR8==='function')return primary.restoreWebR8(target,old);
  if(primary.isSQLite){
   if(typeof primary.restorePrimary!=='function')throw Error('Ripristino SQLite non disponibile');
   // Reset only: remove the separate, non-authoritative mirror before the verified replacement.
@@ -2690,11 +2697,12 @@ function get(id=LIVE){return new Promise((ok,fail)=>{const t=db.transaction(STOR
 let webExpected;
 const WEB_SYNC_JOURNAL='lanna-local-sync-journal-v1';
 function put(keys,revision,id=LIVE){
+ const restorePoint=arguments[3]||null;
  if(isIOS()||id!==LIVE)return putNativeCompatibility(keys,revision,id);
  const expected=webExpected;
  return new Promise((ok,fail)=>{
   const t=db.transaction(STORE,'readwrite'), store=t.objectStore(STORE);
-  const old=store.get(LIVE),journal=store.get(WEB_SYNC_JOURNAL);
+  const old=store.get(LIVE),checkpoint=restorePoint?store.get(CHECKPOINT):null,journal=store.get(WEB_SYNC_JOURNAL);
   let failed, updated;
   t.oncomplete=()=>{webExpected=updated;ok();};
   t.onabort=()=>fail(failed||t.error||Error('Scrittura archivio annullata'));
@@ -2710,7 +2718,9 @@ function put(keys,revision,id=LIVE){
     failed=Error('Completa prima lo scambio già in corso');
     t.abort();return;
    }
-   try{updated={id,keys,revision,savedAt:new Date().toISOString(),schema:2};
+   if(restorePoint&&(checkpoint.result||!live||restorePoint.revision!==live.revision||!same(restorePoint.keys,live.keys)||revision!==live.revision+1)){failed=Error('Checkpoint o revisione di ripristino non valida');t.abort();return;}
+   try{if(restorePoint){const recovery=store.put({...restorePoint,id:CHECKPOINT,kind:'web-restore-r8',schema:2,targetRevision:revision});recovery.onerror=()=>{failed=recovery.error||Error('Checkpoint non salvato');};}
+    updated={id,keys,revision,savedAt:new Date().toISOString(),schema:2};
     const write=store.put(updated);write.onerror=()=>{failed=write.error||Error('Scrittura archivio fallita');};
    }catch(error){failed=error;t.abort();}
   };
@@ -2966,7 +2976,7 @@ async function switchPrimary(){if(autonomous)return;if(switching||fault||resetti
 function drawPrimary(){const b=document.getElementById('lannaPrimarySwitch'),s=document.getElementById('lannaPrimaryStatus'),c=document.getElementById('lannaPrimaryCheck');if(!b||!s||!c)return;const en=window.LannaLocale?.language()==='en',on=sqliteRaw!==null;b.hidden=autonomous||!isIOS();if(b.style)b.style.display=isIOS()&&!autonomous?'':'none';const detail=document.getElementById('lannaSQLiteDiagnosticsTitle');if(detail)detail.textContent=en?'Advanced archive diagnostics':'Diagnostica archivio avanzata';const diagnostics=document.getElementById('lannaSQLiteDiagnostics');if(diagnostics&&diagnostics.style)diagnostics.style.display=isIOS()&&!on?'':'none';c.hidden=!isIOS();if(c.style)c.style.display=isIOS()?'':'none';b.disabled=switching||fault;c.disabled=switching||fault;b.textContent=on?(en?'Return to IndexedDB':'Ritorna a IndexedDB'):(en?'Enable SQLite primary':'Attiva SQLite principale');c.textContent=en?'Check primary archive':'Verifica archivio principale';s.textContent=autonomous?(legacyRemoved?(en?'SQLite · single archive':'SQLite · unico archivio'):(en?'Autonomous SQLite · legacy copy retained':'SQLite autonomo · vecchia copia conservata')):on?(en?'SQLite primary · IndexedDB compatibility copy':'SQLite principale · copia IndexedDB di compatibilità'):(en?'IndexedDB remains primary':'IndexedDB resta principale');if(on&&(needsSave||busy||restoring))s.textContent=en?'SQLite commit pending…':'Salvataggio SQLite in attesa di verifica…';if(fault)s.textContent=en?'Archive blocked: verification failed':'Archivio bloccato: verifica non riuscita';}
 function initPrimary(){const b=document.getElementById('lannaPrimarySwitch'),c=document.getElementById('lannaPrimaryCheck');if(b)b.onclick=switchPrimary;if(c)c.onclick=async()=>{if(sqliteRaw===null){alert(window.LannaLocale?.language()==='en'?'SQLite primary is not active. Migration not verified.':'SQLite principale non attivo. Migrazione non verificata.');return;}try{const keys=await backupKeys();const en=window.LannaLocale?.language()==='en';if(autonomous){const result=await verifySQLiteOnlyTest();alert((en?'SQLite directly verified: ':'SQLite verificato direttamente: ')+result.count+' '+(en?'keys':'chiavi'));return;}const report=await plugin().readSQLitePrimary();if(report?.present!==true||report.snapshot!==enc(keys))throw Error('SQLite cambiato');const v=report.schemaVersion;alert((en?'SQLite and IndexedDB match: '+Object.keys(keys).length+' keys.':'Archivio SQLite e copia IndexedDB identici: '+Object.keys(keys).length+' chiavi.')+'\n'+(en?'SQLite schema: ':'Schema SQLite: ')+(Number.isInteger(v)?v:'?')+'\n'+(v===3?(en?'C.2 migration verified':'Migrazione C.2 verificata'):(en?'C.2 migration not verified':'Migrazione C.2 non verificata')));}catch(_){alert('Archivio non verificato.');}};drawPrimary();window.addEventListener('lanna:language-changed',drawPrimary);}
 function queue(){if(resetting||!window.LannaDBPrimary)return;needsSave=true;clearTimeout(timer);timer=setTimeout(()=>flush().catch(console.error),40);window.dispatchEvent(new Event('lanna:primary-pending'));if(sqliteRaw!==null)drawPrimary()}
-async function flush(){if(fault||restoring)throw Error('Archivio bloccato durante ripristino');if(resetting)throw Error('Azzeramento in corso');if(busy){pending=true;while(busy)await new Promise(r=>setTimeout(r,15));if(needsSave)return flush();return}busy=true;let committed=false,failed=false;try{do{pending=false;if(!needsSave)break;needsSave=false;const keys=localSnapshot(),rev=Number(localStorage.getItem(REV)||0);if(!valid(keys)||!validArchiveRevision(rev))throw Error('Archivio finanziario o revisione non valida');if(sqliteRaw!==null)await commitSQLite(keys);if(autonomous){await markCommitted(sqliteRaw,rev);}else{await put(keys,rev);const record=await get();if(!record||record.revision!==rev||!same(record.keys,keys))throw Error('Verifica IndexedDB fallita');}committed=true;if(Number(localStorage.getItem(REV)||0)!==rev){needsSave=true;pending=true} }while(pending||needsSave);status(autonomous?'SQLite autonomo · salvataggio verificato':sqliteRaw!==null?'SQLite principale · IndexedDB verificato':'IndexedDB principale · copia di compatibilità attiva')}catch(e){failed=true;needsSave=true;status('ATTENZIONE: salvataggio archivio non riuscito: '+e.message);faultScreen((sqliteRaw===null?'Salvataggio IndexedDB non verificato: ':autonomous?'Salvataggio SQLite non verificato: ':'Salvataggio SQLite/IndexedDB non verificato: ')+e.message);console.error(autonomous?'Lanna SQLite':'Lanna legacy archive',e);throw e}finally{busy=false;if(sqliteRaw!==null)drawPrimary();if(failed||committed)window.dispatchEvent(new Event(failed?'lanna:primary-failed':'lanna:primary-committed'));}}
+async function flush(){if(fault||restoring)throw Error('Archivio bloccato durante ripristino');if(resetting)throw Error('Azzeramento in corso');if(busy){pending=true;while(busy)await new Promise(r=>setTimeout(r,15));if(fault||restoring||resetting)throw Error('Salvataggio precedente non verificato');if(needsSave)return flush();return}busy=true;let committed=false,failed=false;try{do{pending=false;if(!needsSave)break;needsSave=false;const keys=localSnapshot(),rev=Number(localStorage.getItem(REV)||0);if(!valid(keys)||!validArchiveRevision(rev))throw Error('Archivio finanziario o revisione non valida');if(sqliteRaw!==null)await commitSQLite(keys);if(autonomous){await markCommitted(sqliteRaw,rev);}else{await put(keys,rev);const record=await get();if(!record||record.revision!==rev||!same(record.keys,keys))throw Error('Verifica IndexedDB fallita');}committed=true;if(Number(localStorage.getItem(REV)||0)!==rev){needsSave=true;pending=true} }while(pending||needsSave);status(autonomous?'SQLite autonomo · salvataggio verificato':sqliteRaw!==null?'SQLite principale · IndexedDB verificato':'IndexedDB principale · copia di compatibilità attiva')}catch(e){failed=true;needsSave=true;status('ATTENZIONE: salvataggio archivio non riuscito: '+e.message);faultScreen((sqliteRaw===null?'Salvataggio IndexedDB non verificato: ':autonomous?'Salvataggio SQLite non verificato: ':'Salvataggio SQLite/IndexedDB non verificato: ')+e.message);console.error(autonomous?'Lanna SQLite':'Lanna legacy archive',e);throw e}finally{busy=false;if(sqliteRaw!==null)drawPrimary();if(failed||committed)window.dispatchEvent(new Event(failed?'lanna:primary-failed':'lanna:primary-committed'));}}
 async function backupKeys(){
  if(resetting)throw Error('Azzeramento in corso');
  if(autonomous)return backupKeysAutonomous();
@@ -3015,6 +3025,35 @@ async function restorePrimary(target,expected){
   }
   throw e;
  }finally{if(!success){restoring=false;switching=false;}drawPrimary();}
+}
+function webRestoreRecoverableR8(local,localRev,record,checkpoint){
+ if(!checkpoint||checkpoint.kind!=='web-restore-r8'||checkpoint.schema!==2||!record||record.schema!==2||!valid(checkpoint.keys)||!valid(record.keys)||!validArchiveRevision(checkpoint.revision)||!validArchiveRevision(record.revision)||record.revision!==checkpoint.revision+1||checkpoint.targetRevision!==record.revision)return false;
+ if(localRev===record.revision)return same(local,record.keys);
+ if(localRev!==checkpoint.revision)return false;
+ return Object.entries(local).every(([k,v])=>Object.prototype.hasOwnProperty.call(checkpoint.keys,k)&&checkpoint.keys[k]===v||Object.prototype.hasOwnProperty.call(record.keys,k)&&record.keys[k]===v);
+}
+async function restoreWebR8(target,expected){
+ if(isIOS()||!window.LannaDBPrimary?.canWrite)throw Error('Archivio web non disponibile');
+ window.walletProBackup22.validateKeys(target);
+ await flush();
+ if(!window.LannaDBPrimary?.canWrite||busy||needsSave)throw Error('Archivio occupato');
+ switching=true;let committed=false,success=false;
+ try{
+  const old=await get(),rev=revision();
+  if(!old||old.schema!==2||old.revision!==rev||!same(old.keys,expected)||!same(expected,localSnapshot())||!validArchiveRevision(rev+1))throw Error('Archivio cambiato: ripristino non avviato');
+  if(await get(CHECKPOINT))throw Error('Checkpoint presente: riapri Lanna prima di ripristinare');
+  if(!same(expected,localSnapshot())||revision()!==rev)throw Error('Archivio cambiato');
+  await put(target,rev+1,LIVE,{keys:old.keys,revision:rev,savedAt:new Date().toISOString()});
+  committed=true;
+  const live=await get(),checkpoint=await get(CHECKPOINT);
+  if(!live||live.revision!==rev+1||!same(live.keys,target)||!checkpoint||!same(checkpoint.keys,old.keys)||!webRestoreRecoverableR8(localSnapshot(),revision(),live,checkpoint))throw Error('Commit o checkpoint non verificato');
+  restoreCache(target);nativeSet.call(localStorage,REV,String(rev+1));
+  if(!same(localSnapshot(),target)||revision()!==rev+1)throw Error('Cache di ripristino non verificata');
+  const verified=await get();if(!verified||verified.revision!==rev+1||!same(verified.keys,target))throw Error('Archivio cambiato durante ripristino');
+  await removeRecord(CHECKPOINT);if(await get(CHECKPOINT))throw Error('Checkpoint non rimosso');
+  success=true;
+ }catch(error){if(committed){faultScreen('Ripristino web registrato ma non completamente verificato. Conserva le copie di emergenza e riapri Lanna.');throw Error('ATTENZIONE: ripristino da verificare. Non disinstallare Lanna.');}throw error;}
+ finally{if(!success)switching=false;}
 }
 async function resetFinancialData(){
  if(autonomous&&!legacyRemoved)throw Error('Azzeramento sospeso: completa prima la rimozione verificata delle vecchie copie.');
@@ -3141,7 +3180,8 @@ async function start(){if(started)return;if(isIOS()&&document.visibilityState===
  // with an exact before/after fingerprint may reconcile diverged copies.
  let external=false;
  if(isIOS()&&plugin()?.beginSiriArchive){const state=await plugin().beginSiriArchive();if(state?.deferred===true){started=false;setTimeout(start,500);return;}if(typeof state?.external!=='boolean')throw Error('Stato Siri non verificato');external=state.external;}
- let local=localSnapshot(),record=await get();if(!isIOS())webExpected=record;let localRev=Number(localStorage.getItem(REV)||0),dbRev=Number(record&&record.revision||0);if(!isIOS()&&(!validArchiveRevision(localRev)||(record&&(!validArchiveRevision(record.revision)||![1,2].includes(record.schema)))))throw Error('Revisione o schema archivio non valido: nessun dato sovrascritto');if(Object.keys(local).length&& !valid(local))throw Error('Archivio locale non valido');
+ let local=localSnapshot(),record=await get();if(!isIOS())webExpected=record;let localRev=Number(localStorage.getItem(REV)||0),dbRev=Number(record&&record.revision||0);if(!isIOS()&&(!validArchiveRevision(localRev)||(record&&(!validArchiveRevision(record.revision)||![1,2].includes(record.schema)))))throw Error('Revisione o schema archivio non valido: nessun dato sovrascritto');if(!isIOS()){const webCheckpoint=await get(CHECKPOINT);if(webCheckpoint?.kind==='web-restore-r8'){if(!webRestoreRecoverableR8(local,localRev,record,webCheckpoint))throw Error('Ripristino web interrotto: copie divergenti, conserva i dati');window.walletProBackup22.validateKeys(record.keys);hydrateStartupCache(record.keys,dbRev);local=localSnapshot();localRev=dbRev;}}
+ if(Object.keys(local).length&& !valid(local))throw Error('Archivio locale non valido');
  if(isIOS()||localStorage.getItem(SQLFLAG)==='1'){
   if(!isIOS())throw Error('Bridge SQLite principale non disponibile');
   sqliteRaw=await readSQLite();
@@ -3246,7 +3286,7 @@ async function start(){if(started)return;if(isIOS()&&document.visibilityState===
   message='Archivio SQLite inizializzato e verificato';
  }
  }
- nativeSet.call(localStorage,FLAG,'1');nativeSet.call(localStorage,'lanna_db_bridge_enabled_v1','1');window.LannaDBPrimary={flush,protect:faultScreen,syncBoundary:createWebSyncBoundary(),stageVerifiedKeys,backupKeys,restorePrimary,resetFinancialData,activateAutonomous,finalizeLegacy,get legacyRemoved(){return legacyRemoved},get isAutonomous(){return autonomous},get canWrite(){return !switching&&!fault&&!resetting&&!restoring&&!siriSuspended},get isSQLite(){return sqliteRaw!==null||switching},check:async()=>{if(sqliteRaw!==null){await backupKeys();return true;}await flush();const r=await get();return !!r&&r.revision===Number(localStorage.getItem(REV)||0)&&same(r.keys,localSnapshot())},get status(){return message}};installMirror();
+ nativeSet.call(localStorage,FLAG,'1');nativeSet.call(localStorage,'lanna_db_bridge_enabled_v1','1');window.LannaDBPrimary={flush,protect:faultScreen,syncBoundary:createWebSyncBoundary(),stageVerifiedKeys,backupKeys,restorePrimary,restoreWebR8,resetFinancialData,activateAutonomous,finalizeLegacy,get legacyRemoved(){return legacyRemoved},get isAutonomous(){return autonomous},get canWrite(){return !switching&&!fault&&!resetting&&!restoring&&!siriSuspended},get isSQLite(){return sqliteRaw!==null||switching},check:async()=>{if(sqliteRaw!==null){await backupKeys();return true;}await flush();const r=await get();return !!r&&r.revision===Number(localStorage.getItem(REV)||0)&&same(r.keys,localSnapshot())},get status(){return message}};installMirror();
  }catch(e){
   message='Avvio protetto con archivio locale: '+e.message;console.error(autonomous?'Lanna SQLite startup':'Lanna archive startup',e);window.LannaDBPrimary=null;
   const quota=!isIOS()&&e?.name==='QuotaExceededError';
@@ -6629,7 +6669,7 @@ window.LannaE71.seed={"version":"E71-d0a4bd5ce775b18a","categories":[{"name":"Ca
   function bankDateValidC(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return false;const d=new Date(v+'T12:00:00');return !isNaN(d)&&d.getFullYear()===Number(v.slice(0,4))&&d.getMonth()+1===Number(v.slice(5,7))&&d.getDate()===Number(v.slice(8,10))&&v<=bankTodayC();}
   function bankDatedC(id){if(window.LannaStatementF62?.cashRows)return window.LannaStatementF62.cashRows(state,id).filter(r=>bankDateValidC(r.date));return bankRowsC().filter(x=>x.row.bankId===id&&bankDateValidC(x.row.date)&&Number.isFinite(Number(x.row.amount))).map(x=>({date:x.row.date,cents:Math.round(Number(x.row.amount)*100)*(x.kind==='Uscita'?-1:1)}));}
   function bankSnapshotC(id,date){const counts={};for(const r of bankDatedC(id)){if(r.date===date)counts[r.cents]=(counts[r.cents]||0)+1;}return counts;}
-  function bankBalanceC(b,asOf=bankTodayC()){const a=b.balanceC;if(!a||!bankDateValidC(a.date)||!Number.isSafeInteger(a.cents)||asOf<a.date)return null;const rows=bankDatedC(b.id);let total=a.cents+rows.filter(r=>r.date>a.date&&r.date<=asOf).reduce((n,r)=>n+r.cents,0);if(a.snapshot){const now=bankSnapshotC(b.id,a.date);for(const k of new Set([...Object.keys(now),...Object.keys(a.snapshot)])){if(Number.isFinite(Number(k)))total+=(Number(now[k]||0)-Number(a.snapshot[k]||0))*Number(k);}}return Number.isSafeInteger(total)?total:null;}
+  function bankBalanceC(b,asOf=bankTodayC()){const a=b.balanceC;if(!a||!bankDateValidC(a.date)||!Number.isSafeInteger(a.cents)||asOf<a.date)return null;const rows=bankDatedC(b.id);let total=BigInt(a.cents);for(const r of rows){if(r.date<=a.date||r.date>asOf)continue;if(!Number.isSafeInteger(r.cents))return null;total+=BigInt(r.cents);}if(a.snapshot){const now=bankSnapshotC(b.id,a.date);for(const k of new Set([...Object.keys(now),...Object.keys(a.snapshot)])){const cents=Number(k),before=a.snapshot[k]??0,after=now[k]??0;if(!Number.isSafeInteger(cents)||!Number.isSafeInteger(before)||!Number.isSafeInteger(after)||before<0||after<0)return null;total+=(BigInt(after)-BigInt(before))*BigInt(cents);}}return total>=BigInt(Number.MIN_SAFE_INTEGER)&&total<=BigInt(Number.MAX_SAFE_INTEGER)?Number(total):null;}
   // Legacy anchors do not record origin or balance type. Never infer these from the PDF's final balance.
   function bankReconcileC({id,date,localType,statementType,independent,amount}){
     if(!bankDateValidC(date))return {code:'bad-date'};
@@ -12369,7 +12409,7 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
     return ()=>{if(!panel.hidden){panel.hidden=true;panel.replaceChildren();}};
   }
   async function universalCommit(plan,keep,onlyDetails,bankId,excludedFiles=0){
-    var next=onlyDetails?state:JSON.parse(JSON.stringify(state)),oldDocs=universalUndoDocs(),pay=oldDocs.slips.slice(),bills=oldDocs.bills.slice();
+    var next=JSON.parse(JSON.stringify(state)),oldDocs=universalUndoDocs(),pay=oldDocs.slips.slice(),bills=oldDocs.bills.slice();
     var added=0,skipped=0,savedDetails=new Set(),logos=window.LannaTelecom.logoArchive(),logosChanged=false;
     plan.forEach(function(item){
       var row=item.row,doc=item.doc,stored=item.previous;
@@ -12756,7 +12796,7 @@ g.LannaImportUndoV1=Object.freeze({KEY,plan,inspect,revert});
       await window.LannaImportProgress.yieldUI();
       try{
         var actual=universalPlan(documents,bankEntryIdC(account));
-        if(!onlyDetails&&actual.some(function(item,index){return item.duplicate!==shown[index]?.duplicate;})){
+        if(!onlyDetails&&(actual.length!==shown.length||actual.some(function(item,index){const prior=shown[index];return item.duplicate!==prior?.duplicate||item.invoiceDuplicate!==prior?.invoiceDuplicate||item.documentOnly!==prior?.documentOnly||JSON.stringify(item.previous||null)!==JSON.stringify(prior?.previous||null);}))){
           window.LannaImportProgress.cancel(job);refresh();universalElement('p','L’archivio è cambiato. Verifica i doppioni e conferma di nuovo.',summary);return;
         }
         var result=await universalCommit(actual,select.value==='keep',onlyDetails,onlyDetails?'':bankEntryIdC(account),issues.length);

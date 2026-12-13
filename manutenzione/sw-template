@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R7: recupero tastiera e navigazione, aggiornamento con verifica del Service Worker e protezione delle bozze.","Cache offline più resiliente; collaudo Safari e iPhone ancora necessario."],"en":["R7: keyboard and navigation recovery, verified Service Worker updates and draft protection.","More resilient offline cache; Safari and iPhone testing still required."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R8: ripristino web atomico con checkpoint, verifiche dei backup, dei saldi e delle anteprime importazione.","Regole duplicati e apprendimenti conservati. Collaudo IndexedDB e file reali ancora necessario."],"en":["R8: atomic web restore with recovery checkpoint, backup, balance and import preview verification.","Duplicate rules and learned data preserved. Real IndexedDB and file testing still required."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
