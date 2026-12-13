@@ -1,0 +1,35 @@
+name: App-Test release audit
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify reproducible cache
+        run: node manutenzione/aggiorna-cache.mjs --check
+      - name: Consolidation audit
+        if: always()
+        run: node manutenzione/audit-consolidamento.mjs
+      - name: Existing regression suite
+        if: always()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          tests=(manutenzione/test-*.mjs)
+          if (( ${#tests[@]} == 0 )); then echo 'No regression tests found'; exit 1; fi
+          status=0
+          for test in "${tests[@]}"; do
+            echo "::group::$test"
+            node "$test" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
