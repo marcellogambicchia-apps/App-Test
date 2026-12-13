@@ -5,6 +5,7 @@ const HASH=Object.freeze({
   "./assets/jsqr-1.4.0.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
   "./assets/jsqr-LICENSE.txt": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
   "./assets/lanna-device-sync.mjs": "f3925e103ddaa2ecfdd17482acced596240c20f072e9916de2e9ed064c76cd9d",
+  "./assets/lanna-header-logo.png": "23de7ae3611e5c25c8e829367f520ec243fde4756a32fca5cfced484ffb3af51",
   "./assets/lanna-map-report-world.jpg": "6c00984627301c566d8650b30c77cb875490595d9354f947313a4ec39b3fef0b",
   "./assets/lanna-map-report.js": "7239ce7801eeec50a684de9f1440e8407e44785866a8ace66387f42cfae8c2f3",
   "./assets/lanna-movement-deletions.mjs": "640db828cf9b8b55a92fc2655dc3f4bfbe1e9e325d217400cad151f731979eb3",
@@ -40,7 +41,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "791f693b5456be155e25ebb558ceb7e5057176a6c301467bc265b3b4f1188d19",
+  "./index.html": "dedef28346d4811464b046bada2f60dceabc321e2ad7d15462f334094e21c7c7",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -70,18 +71,18 @@ const HASH=Object.freeze({
   "./vendor/lang/Tessdata-Fast-COPYRIGHT.txt": "33fb8161898e34fcf5c6b8585d6be97642d7e8f34a922e783c6c5c970d0b09ad",
   "./vendor/lang/eng.traineddata.gz": "75d12471a3f70f776364ddbbeb5032cce3e5457df4e7c3515cf2dfa08cb2e3c5",
   "./vendor/lang/ita.traineddata.gz": "02cdb2adc096f65d5f746a5dd7c909497e113a86ed8a1a0fb19518e0955974a6",
-  "./vendor/pdf.mjs": "f1ee2b86d34109a9d3475b23f26882e1c8df38e051a74e4f1e8fd72c9a51885a",
-  "./vendor/pdf.worker.mjs": "43710009ea26bfbcb615524946e46e3aaf8ad927514f5e465e8ff6d18044ffe9",
+  "./vendor/pdf.mjs": "2792b7c390ad6d5f4245d326b70deebbc990fa4bcac691412f6df886abb9e867",
+  "./vendor/pdf.worker.mjs": "8336aabf764cb08c818555a2fd2545e4fed10837146de927564875c93b3c4f83",
   "./vendor/tesseract-core.wasm": "a26ae92906331aa6303bda75e940ed56ae7d3f80ee60ad4074572405b25a83f7",
-  "./vendor/tesseract-core.wasm.js": "c7309ce105c085c6afffc18090d29a271c4991526a179b0a78b61ee708f5a09d",
+  "./vendor/tesseract-core.wasm.js": "ffb3031879b164f5f1aec6ffb64eede66cee72b2d2b6915137d67dee09e616c4",
   "./vendor/tesseract.min.js": "99d4a84071a4d6c084a1a2a32f4df9a2290b2ad7da8270ee5d4fb152333e7440",
   "./vendor/tesseract.min.js.LICENSE.txt": "cdf963ced7d25a0f98901a547647b4d6e2dbe0197fd78c87a059a87b0e542fe2",
   "./vendor/worker.min.js": "c1c22bcc747e414ed95e12c99a2480740bfd6ba038836edc8f28df836825fdcf",
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="a71cd79ab547";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.6","it":["Protezione degli script con hash SHA-256, senza unsafe-inline per JavaScript.","Archivio e acquisizione offline invariati."],"en":["Script protection with SHA-256 hashes, without unsafe-inline for JavaScript.","Archive and offline import unchanged."]}
+const VERSION="98f55620bf13";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.7","it":["PDF e OCR disponibili anche offline, con migliore compatibilità dei browser.","Ridotto il peso delle risorse OCR senza modificare i dati locali."],"en":["Offline PDF and OCR with improved browser compatibility.","Smaller OCR assets without changes to local data."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

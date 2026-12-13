@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.6","it":["Protezione degli script con hash SHA-256, senza unsafe-inline per JavaScript.","Archivio e acquisizione offline invariati."],"en":["Script protection with SHA-256 hashes, without unsafe-inline for JavaScript.","Archive and offline import unchanged."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.7","it":["PDF e OCR disponibili anche offline, con migliore compatibilità dei browser.","Ridotto il peso delle risorse OCR senza modificare i dati locali."],"en":["Offline PDF and OCR with improved browser compatibility.","Smaller OCR assets without changes to local data."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
