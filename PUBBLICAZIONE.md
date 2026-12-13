@@ -21,3 +21,6 @@ Ridotte da due a una le scansioni per aggiornare ciascun menu Entrate/Uscite; in
 
 ### R2 — caricamento Excel e codice privato
 Caricamento Excel locale condiviso fra richieste contemporanee; rimozione dello script fallito e nuovo tentativo possibile. Rimosse due funzioni private senza riferimenti (`bump`, `unb64`), lasciando intatte le API di archivio e backup. 49 controlli sintetici del loader e 73 blocchi script analizzati con V8. Test: `node manutenzione/test-consolidamento-excel.mjs`. Le librerie QR sono ancora richieste da due moduli di condivisione; PDF, OCR e Excel vengono caricati su richiesta. Nessuna libreria o licenza rimossa. Peso HTML non ridotto significativamente. Collaudo Safari e importazioni reali ancora necessari.
+
+### R3 — alleggerimento HTML
+Il testo delle licenze era duplicato nel documento HTML e in `licenze/TERZE-PARTI.txt`: equivalenza integrale verificata, hash del file invariato. Caricamento solo all'apertura della sezione, testo inserito con textContent, link diretto e recupero dopo errore. Risorsa locale ancora inclusa nella precache; nessuna licenza rimossa. HTML da 2390100 a 2093673 byte; 19 controlli sintetici, 74 script analizzati con V8. Test: `node manutenzione/test-consolidamento-licenze.mjs`. Verifica offline e Safari reale ancora necessaria.
