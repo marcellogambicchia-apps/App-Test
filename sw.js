@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "c82929a3031f9c8cd25aced31510f7f46fc5d3bf31a848bf307bdc815fce9324",
+  "./index.html": "6230ace632af1f1fe1b88b68577074a125351b5f773e11b72cbf83e5369a6f3c",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="e01b76c9ab37";
-// LANNA_RELEASE_NOTES {"version":"1.2.3T","it":["Dashboard: riuso dei calcoli stipendio per anno e conto durante ogni aggiornamento.","Grafici e widget: aggregazioni mensili condivise, senza cambiare le regole contabili.","Eliminati calcoli storici inutilizzati; cache ricreata a ogni aggiornamento."],"en":["Dashboard reuses salary calculations per year and account within each render.","Charts and widgets share monthly aggregations without changing accounting rules.","Removed unused historical calculations; cache rebuilt on each render."]}
+const VERSION="29f8151d1e70";
+// LANNA_RELEASE_NOTES {"version":"1.2.4T","it":["Anteprima importazioni: ricerche indicizzate per fatture e stipendi, regole duplicate invariate.","OCR locale: un solo caricamento condiviso della libreria, gestione errori e nuovo tentativo."],"en":["Import preview: indexed bill and payroll searches, unchanged duplicate rules.","Local OCR: shared library load, error handling and retry."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
