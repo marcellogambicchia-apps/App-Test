@@ -79,7 +79,40 @@ camera.append(video,stopCam);
 status.before(qrBox,camera);
 const say=t=>{status.textContent=t;};
 const hex=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
-let p=null, ch=null, room='', waiting=false, busy=false, deadline=0;
+// R9: QR v2 carries an absolute expiry and only local host ICE candidates.
+const inviteLifetime=300000;
+function localHostR9(address){
+ if(typeof address!=='string')return false;
+ if(/^[a-z0-9-]{8,64}\.local\.?$/i.test(address))return true;
+ if(/^(?:f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):[a-f0-9:]+$/i.test(address))return true;
+ const o=address.split('.');
+ if(o.length!==4||!o.every(x=>/^\d{1,3}$/.test(x)&&+x<=255))return false;
+ const [a,b]=o.map(Number);
+ return a===10||(a===192&&b===168)||(a===172&&b>=16&&b<=31)||(a===169&&b===254);
+}
+function localCandidateR9(line){
+ const f=line.trim().split(/\s+/);
+ return f[6]==='typ'&&f[7]==='host'&&localHostR9(f[4]);
+}
+function localSdpR9(sdp,strip=false){
+ if(typeof sdp!=='string'||sdp.length>14000||!sdp.startsWith('v=0'))throw Error('SDP non valido.');
+ let lines=sdp.split(/\r?\n/);
+ if(strip)lines=lines.filter(l=>!l.startsWith('a=candidate:')||localCandidateR9(l));
+ const candidates=lines.filter(l=>l.startsWith('a=candidate:'));
+ const media=lines.filter(l=>l.startsWith('m='));
+ if(!candidates.length||candidates.some(l=>!localCandidateR9(l))||media.length!==1||!media[0].startsWith('m=application '))throw Error('Il QR non descrive un collegamento locale.');
+ for(const l of lines.filter(l=>l.startsWith('c='))){
+  const m=/^c=IN IP[46] (\S+)$/.exec(l);
+  if(!m||!['0.0.0.0','::'].includes(m[1])&&!localHostR9(m[1]))throw Error('Indirizzo di rete non locale.');
+ }
+ return lines.join('\r\n');
+}
+function validInviteR9(s,now=Date.now()){
+ if(s?.version!==2||!['offer','answer'].includes(s.type)||typeof s.room!=='string'||!/^[a-f0-9]{24}$/.test(s.room)||!Number.isSafeInteger(s.expires)||s.expires<=now||s.expires>now+inviteLifetime+10000)throw Error('QR non valido o scaduto. Genera un nuovo invito su App Test.');
+ return {version:2,room:s.room,type:s.type,sdp:localSdpR9(s.sdp),expires:s.expires};
+}
+// End R9 QR helpers.
+let p=null, ch=null, room='', waiting=false, busy=false, deadline=0, inviteExpires=0;
 let stream=null, cameraAttempt=0, frame=0, scanOnce=false, lastFrame=0;
 const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true});
 function stopCamera(){
@@ -170,16 +203,16 @@ function reset(){
  clearTimeout(deadline);
  compatible=false;peerName='';assembly=null;sending='';offered=null;info='';
  for(const z of flows)z.share.checked=false;
- const last=p;p=null;ch=null;last?.close();room='';waiting=false;outgoing='';clearQR();stopCamera();render();
+ const last=p;p=null;ch=null;last?.close();room='';inviteExpires=0;waiting=false;outgoing='';clearQR();stopCamera();render();
 }
 function watch(owner){
  clearTimeout(deadline);
- deadline=setTimeout(()=>{if(p===owner&&ch?.readyState!=='open'){reset();say('Collegamento non riuscito. Controlla il Wi-Fi e genera un nuovo invito.');}},90000);
+ deadline=setTimeout(()=>{if(p===owner&&ch?.readyState!=='open'){reset();say('Collegamento non riuscito. Controlla il Wi-Fi e genera un nuovo invito.');}},Math.max(0,Math.min(90000,inviteExpires-Date.now())));
 }
 function link(channel,owner){
- if(channel.label!=='lanna-pages-demo'){channel.close();return;}
+ if(p!==owner||channel.label!=='lanna-pages-demo'||ch&&ch!==channel){channel.close();return;}
  ch=channel;
- channel.onopen=()=>{if(wiping||p!==owner)return;lastLink=Date.now();try{localStorage.setItem(lastLinkKey,String(lastLink));}catch(_){}clearTimeout(deadline);waiting=false;clearQR();stopCamera();say('Telefoni collegati via Wi-Fi.');render();direct('hello',{name:accountName});};
+ channel.onopen=()=>{if(wiping||p!==owner)return;if(Date.now()>=inviteExpires){reset();say('Invito scaduto. Crea un nuovo QR.');return;}lastLink=Date.now();try{localStorage.setItem(lastLinkKey,String(lastLink));}catch(_){}clearTimeout(deadline);waiting=false;clearQR();stopCamera();say('Telefoni collegati via Wi-Fi.');render();direct('hello',{name:accountName});};
  channel.onmessage=e=>onMoveMessage(owner,e);
  channel.onclose=()=>{if(p===owner){reset();say('Telefoni scollegati. Puoi creare un nuovo QR.');}};
 }
@@ -191,12 +224,11 @@ function start(){
  };
  return owner;
 }
-function encode(s){return btoa(JSON.stringify({version:1,room,type:s.type,sdp:s.sdp}));}
+function encode(s){return btoa(JSON.stringify(validInviteR9({version:2,room,type:s.type,sdp:localSdpR9(s.sdp,true),expires:inviteExpires})));}
 function decode(raw){
  if(raw.length>20000||!raw.trim())throw Error('QR non valido.');
  let s;try{s=JSON.parse(atob(raw.replace(/\s+/g,'')));}catch(_){throw Error('QR non valido. Inquadra un QR di Lanna.');}
- if(s?.version!==1||!['offer','answer'].includes(s.type)||typeof s.room!=='string'||!/^[a-f0-9]{24}$/.test(s.room)||typeof s.sdp!=='string'||!s.sdp.startsWith('v=0'))throw Error('Questo non è un QR di Lanna.');
- return s;
+ return validInviteR9(s);
 }
 async function gather(owner,desc){
  await owner.setLocalDescription(desc);
@@ -213,7 +245,7 @@ async function gather(owner,desc){
 create.onclick=async()=>{
  if(p||busy)return;busy=true;render();
  try{
-  room=hex();const owner=start();link(owner.createDataChannel('lanna-pages-demo'),owner);
+  room=hex();inviteExpires=Date.now()+inviteLifetime;const owner=start();link(owner.createDataChannel('lanna-pages-demo'),owner);
   outgoing=encode(await gather(owner,await owner.createOffer()));waiting=true;watch(owner);
   say('Sul secondo telefono apri Lanna e tocca Scansiona QR.');
   await showQR(outgoing,false);
@@ -226,12 +258,12 @@ async function applyCode(raw){
   const c=decode(await expand(String(raw||'').trim()));
   if(c.type==='offer'){
    if(p)throw Error('Attendi la conclusione del collegamento già aperto.');
-   room=c.room;const owner=start();watch(owner);await owner.setRemoteDescription({type:'offer',sdp:c.sdp});
+   room=c.room;inviteExpires=c.expires;const owner=start();watch(owner);await owner.setRemoteDescription({type:'offer',sdp:c.sdp});
    outgoing=encode(await gather(owner,await owner.createAnswer()));
    say('Sul primo telefono tocca Scansiona QR e inquadra questa risposta.');
    await showQR(outgoing,true);
   }else{
-   if(!p||!waiting||room!==c.room)throw Error('La risposta non corrisponde all’invito aperto.');
+   if(!p||!waiting||room!==c.room||inviteExpires!==c.expires)throw Error('La risposta non corrisponde all’invito aperto.');
    await p.setRemoteDescription({type:'answer',sdp:c.sdp});waiting=false;watch(p);
    if(ch?.readyState!=='open')say('Collegamento in corso…');
   }
@@ -432,7 +464,7 @@ if(options)new MutationObserver(hideDeleteIfClosed).observe(options,{attributes:
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!wiping)closeDelete();});
 paintDelete();
 function onMoveMessage(owner,event){
- if(wiping||p!==owner||typeof event.data!=='string'||event.data.length>MAX_BYTES)return;
+ if(wiping||p!==owner||typeof event.data!=='string'||event.data.length>MAX_BYTES||ed.encode(event.data).byteLength>MAX_BYTES)return;
  let v;try{v=JSON.parse(event.data);}catch(_){return;}
  if(v?.wire!==wire)return;
  if(v.type==='hello'||v.type==='ready'){

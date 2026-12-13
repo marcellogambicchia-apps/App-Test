@@ -262,9 +262,10 @@ function mount(host,{realTrial,saveReceived,showReceived,checkUndo,undoReceived}
   stopCamera();setCode();input.value='';status.textContent=message;feedback.textContent='';state();
  }
  function attachChannel(ch,p){
-  if(ch.label!==protocol||owner!==p){ch.close();return;}
+  if(ch.label!==protocol||owner!==p||channel&&channel!==ch){ch.close();return;}
   channel=ch;ch.onopen=()=>{
    if(owner!==p)return;
+   if(Date.now()>=expires){clear(t('Invito scaduto. Crea un nuovo invito.','Invite expired. Create a new one.'));return;}
    clearTimeout(timeout);stopCamera();setCode();status.textContent='';state();
    if(pairedOnly){
     status.textContent=t('Verifico il dispositivo…','Verifying device…');

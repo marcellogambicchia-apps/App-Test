@@ -4,7 +4,7 @@ const HASH=Object.freeze({
   "./assets/delta-rehearsal.mjs": "6c90154787adb03c673e2eacfe89cf189b2da8142e720416d71ee09c1fe84890",
   "./assets/jsqr-1.4.0.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
   "./assets/jsqr-LICENSE.txt": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
-  "./assets/lanna-device-sync.mjs": "b6d2d89590a52ea2fc505f700495e0a5dec77e5df239395d06a76a99d404602c",
+  "./assets/lanna-device-sync.mjs": "f3925e103ddaa2ecfdd17482acced596240c20f072e9916de2e9ed064c76cd9d",
   "./assets/lanna-map-report-world.jpg": "6c00984627301c566d8650b30c77cb875490595d9354f947313a4ec39b3fef0b",
   "./assets/lanna-map-report.js": "7239ce7801eeec50a684de9f1440e8407e44785866a8ace66387f42cfae8c2f3",
   "./assets/lanna-movement-deletions.mjs": "640db828cf9b8b55a92fc2655dc3f4bfbe1e9e325d217400cad151f731979eb3",
@@ -31,7 +31,7 @@ const HASH=Object.freeze({
   "./assets/lanna-web.js": "a337e8c83da6b2cd3800beb049db5862abcb70ce15629092b4132a2107ae753f",
   "./assets/lanna-welcome-profile.mjs": "f51b9c61876782b4037da6ea6e72b37b2267345211e6a59eb06406fa550324e8",
   "./assets/lanna-wifi-lab.css": "4b9721620e314c0f61f92ddc7c9e2aaeaff599607806b948230368d5bcdc125c",
-  "./assets/lanna-wifi-pages.js": "ab444b258ff70f8cf4cd370155eea9a474b89a3aef76f63f8a37484162feef44",
+  "./assets/lanna-wifi-pages.js": "792a27a2daf4241c2db9686eaae2741fa4e09ebdcab82c27d3a02b98e564a04b",
   "./assets/lanna-world-place-index.js": "ce4bcce653f8398ecea45cdd44c9de2192f6070031f23fa7866ece0855e917f7",
   "./assets/leaflet-1.9.4.css": "a7837102824184820dfa198d1ebcd109ff6d0ff9a2672a074b9a1b4d147d04c6",
   "./assets/leaflet-1.9.4.js": "db49d009c841f5ca34a888c96511ae936fd9f5533e90d8b2c4d57596f4e5641a",
@@ -40,7 +40,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "eb515c774497b5fbf4813b8624cabbdcd75f5602eda5ed4c44451dc314ff590a",
+  "./index.html": "9474c920133720f1c836c7a42b1c2fcb184492c7bbfa8b10cbeb3a567d982c3e",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
   "./licenze/Mappa-Comuni-App-Test.txt": "b03bfadb32f65c5d8895e17582423032eb33fd8165ae3048b9aecc3f02e4fc67",
@@ -80,8 +80,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="705bdad4f16a";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R8: ripristino web atomico con checkpoint, verifiche dei backup, dei saldi e delle anteprime importazione.","Regole duplicati e apprendimenti conservati. Collaudo IndexedDB e file reali ancora necessario."],"en":["R8: atomic web restore with recovery checkpoint, backup, balance and import preview verification.","Duplicate rules and learned data preserved. Real IndexedDB and file testing still required."]}
+const VERSION="1cb3d03109f9";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R9: QR famiglia con scadenza verificata, indirizzi ICE locali e controlli sul canale.","Verifiche privacy, limiti PIN e OneSignal documentati. Collaudo reale ancora necessario."],"en":["R9: family QR expiry, local ICE addresses and channel checks.","Privacy review and PIN/OneSignal limitations documented. Device testing still required."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
