@@ -63,7 +63,20 @@ jobs:
         run: npm install --no-save --package-lock=false playwright@1.51.1
       - name: Install browsers
         run: npx playwright install --with-deps chromium webkit
-      - name: Baseline offline PDF and OCR
+      - name: Prepare PDF.js compatibility build in temporary checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          npm pack --ignore-scripts --pack-destination "$temp" pdfjs-dist@6.5.438
+          archive="$temp/pdfjs-dist-6.5.438.tgz"
+          printf '%s  %s\n' 7461aefcd27c4ef0dd76f9ca5760f09466eb6b3f934432670c12132e7b3d6faa "$archive" | sha256sum --check
+          tar -xOzf "$archive" package/legacy/build/pdf.mjs > "$temp/pdf.mjs"
+          tar -xOzf "$archive" package/legacy/build/pdf.worker.mjs > "$temp/pdf.worker.mjs"
+          cp "$temp/pdf.mjs" "$temp/pdf.worker.mjs" vendor/
+          node manutenzione/aggiorna-cache.mjs
+      - name: Baseline OCR with compatible PDF.js, origin offline
         run: node manutenzione/r137-offline.mjs
       - name: Build byte-verified optimization in temporary checkout
         run: node manutenzione/r137-candidato.mjs
