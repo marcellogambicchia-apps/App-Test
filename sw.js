@@ -12,7 +12,7 @@ const HASH=Object.freeze({
   "./assets/lanna-movement-deletions.mjs": "640db828cf9b8b55a92fc2655dc3f4bfbe1e9e325d217400cad151f731979eb3",
   "./assets/lanna-real-transfer-test.mjs": "6f4532ebd1dea5b8d4ad3e25557f111dce7e37775cec8806995fc6e8c754d259",
   "./assets/lanna-spending-map.css": "a304cb5b3202aa82f7f3884fcd547d08f6489dfafacf8a979d4b580b16125e02",
-  "./assets/lanna-spending-map.js": "82fe3e26e7d1ed1ae09edfc51758c0b85ab07d83f22f2c73bd6d74454854484f",
+  "./assets/lanna-spending-map.js": "a278c236b729bdc0ca47eed14e84382bbca6c94534e3cd7079a19d2067e6b360",
   "./assets/lanna-sync-archive-boundary.mjs": "b46b0e2759aaad94018f7b5309791b1a5a090b05bc81dd9cadefb7fd294e3c30",
   "./assets/lanna-sync-browser-rounds.mjs": "a13ec83a7f3f74a8461b404c61e4e2aede8b6fa36a0fb25fe572fa3392d6af50",
   "./assets/lanna-sync-delta-engine.mjs": "5e67ea6b16d7d479368026034b6c06f75bcb21f4b7266f8c3de716de1911807c",
@@ -42,7 +42,7 @@ const HASH=Object.freeze({
   "./assets/qrcode-generator-LICENSE.txt": "40e01104d7c960299753c0599d29547833dc5c8399d4ba976a511ef218878939",
   "./icon-192.png": "268f9be64d348b78bf444765097675b5290a15c163fcf5cdec8f82fcc9a40b81",
   "./icon-512.png": "9adf494fb4c9dee10bbd231b7403d47a8b69cbea7c4a554e3db594e71f6774b4",
-  "./index.html": "6c1dfd13d55340361d1e8df442bcf33522e239926b72a16ef2b70a81e994f34c",
+  "./index.html": "c52e8810433055be803bdb43545fe42081dacfdb159482d3ab945d191ae63e52",
   "./lanna-intro.mp4": "e85c4dcfe2e8d2f66f3c11abd6837bad8ca1dac0a4d91b7b7064e12918736479",
   "./licenze/COMUNI-ISTAT.txt": "96b3bd8b7fd243bf8b394905332e51b7b27e9f2d24a9fb23ad495bf7d3deeff8",
   "./licenze/GeoNames-citta-App-Test.txt": "99f83666801d287f4979e00a75cc3cc99211716aa2f796e21091d4a5767e4b70",
@@ -83,8 +83,8 @@ const HASH=Object.freeze({
   "./vendor/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
   "./vendor/xlsx.full.min.js": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
 });
-const VERSION="0ea828c175a3";
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.15","it":["Le causali Bancomat riconoscono il comune anche se il CAP è spezzato e manca la sigla della provincia."],"en":["Debit card descriptions now recognise cities with a split postal code and no province code."]}
+const VERSION="b090b9099553";
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.16","it":["La mappa cerca i comuni in tutta la descrizione dell’acquisto, anche in causali come Caserta Sud."],"en":["The map searches for cities throughout the merchant description, including motorway exit names."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

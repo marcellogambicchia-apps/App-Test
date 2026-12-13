@@ -97,9 +97,31 @@
     }
     return countryNames;
   }
+  const genericPlaceWord=/^(?:centro|centrale|casa|case|nuovo|nuova|santa|santo|san|stazione|porta|ponte|campo|mercato|mare|superiore|inferiore|porto|hotel|terminal|park|city|market|airport|station|shop|store|mall)$/;
+  function soleCityMention(tokens,country,lookup){
+    // If the town is not at the expected address suffix, search complete words
+    // and multi-word names throughout the merchant text. Do not guess from a
+    // street name or choose one of several different places without evidence.
+    const street=country==='IT'?tokens.findIndex((w,i)=>w==='via'&&!/^(?:carta|app|pos|chip)$/.test(tokens[i+1]||'')||/^(?:viale|piazza|vico|strada|lungomare)$/.test(w)):-1;
+    const words=street<0?tokens:tokens.slice(0,street);
+    let match=null,key='';
+    for(let i=0;i<words.length;i++){
+      for(let n=Math.min(10,words.length-i);n>0;n--){
+        const phrase=words.slice(i,i+n).join(' ');
+        if(phrase.length<4||genericPlaceWord.test(phrase))continue;
+        const city=lookup(phrase);
+        if(city===null)return null;
+        if(!city)continue;
+        const candidate=norm(city.name)+'|'+city.lat+'|'+city.lng;
+        if(key&&candidate!==key)return null;
+        key=candidate;match=city;i+=n-1;break;
+      }
+    }
+    return match;
+  }
   function parseCardPlace(desc){
     const table=globalThis.LannaWorldCountries;
-    if(!table||typeof desc!=='string'||desc.length>500||online(desc))return null;
+    if(!table||typeof desc!=='string'||desc.length>4096||online(desc))return null;
     const bancomat=/^([\s\S]+)(?:[—–]|\s+-\s+)\s*(?:pagamento|pag\.?)\s+bancomat\s*$/iu.exec(desc.trim());
     if(bancomat){
       // Parse the complete merchant/address block. Banking metadata after it
@@ -116,18 +138,29 @@
     }
     const split=desc.trim().split(/\s*[—–]\s*|\s+-\s+/);
     if(split.length<2)return null;
-    const method=norm(split.slice(1).join(' '));
+    const method=norm(split.at(-1));
     if(!/\b(?:contactless|chip|pos|visa|mastercard|maestro|carta|carte|card)\b/.test(method))return null;
-    const tokens=norm(split[0]).split(' ');
+    // Internal hyphens are part of the descriptor, not the card-method
+    // separator. Do not treat an intervening bank reference as an address.
+    const descriptor=split.slice(0,-1);
+    if(descriptor.slice(1).some(part=>/^(?:rif|riferimento|transazione|numero pratica)\b/.test(norm(part))))return null;
+    const tokens=norm(descriptor.join(' ')).split(' ');
     const code=(tokens.at(-1)||'').toUpperCase();
     const country=({UK:'GB',ITA:'IT',JPN:'JP'})[code]||code;
-    if(/^[A-Z]{2}$/.test(country)&&Object.hasOwn(table,country)&&tokens.length>=2)return {country,tokens:tokens.slice(0,-1)};
+    const placeTokens=(country,n)=>{
+      const merchant=tokens.slice(0,-n);
+      // A direction belongs to the exit description, not to the municipality.
+      // Keep ordinary shop names intact and return only the city-level point.
+      if(country==='IT'&&merchant.length>=3&&/\b(?:uscita|casello)\b/.test(merchant.slice(0,-2).join(' '))&&/^(?:nord|sud|est|ovest)$/.test(merchant.at(-1)))merchant.pop();
+      return merchant;
+    };
+    if(/^[A-Z]{2}$/.test(country)&&Object.hasOwn(table,country)&&tokens.length>=2)return {country,tokens:placeTokens(country,1)};
     const names=countryNameIndex(table);
     for(let n=Math.min(8,tokens.length-1);n>0;n--){
       const suffix=tokens.slice(-n).join(' ');
       if(!names.has(suffix))continue;
       const match=names.get(suffix);
-      return match?{country:match,tokens:tokens.slice(0,-n)}:null;
+      return match?{country:match,tokens:placeTokens(match,n)}:null;
     }
     return null;
   }
@@ -156,7 +189,8 @@
       const city=index.get(suffix);
       return city?{...city,source:'city',approximate:true,country}:null;
     }
-    return null;
+    const mention=soleCityMention(tokens,country,key=>country==='IT'&&bankCities.has(key)?bankCities.get(key):index.get(key));
+    return mention?{...mention,source:'city',approximate:true,country}:null;
   }
   function isHomeRent(text,category){
     if(/\b(?:seconda casa|casa vacanze|residenza diversa|autonoleggio|rimborso|storno)\b/.test(text))return false;
@@ -624,7 +658,12 @@
       const applicable=province?hits.filter(x=>x.province.toLowerCase()===province):hits;
       return applicable.length===1?applicable[0]:null;
     }
-    return null;
+    return soleCityMention(tokens,'IT',key=>{
+      const hits=index.names.get(key);
+      if(!hits)return undefined;
+      const applicable=province?hits.filter(x=>x.province.toLowerCase()===province):hits;
+      return applicable.length===1?applicable[0]:applicable.length?null:undefined;
+    });
   }
   async function analyzeMunicipalities(items,isActive=()=>true){
     const index=await loadMunicipalities(),found=new Set();

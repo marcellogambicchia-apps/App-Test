@@ -103,3 +103,8 @@ Dire soltanto: «Riprendi Lanna App-Test dal file RIPRESA-SVILUPPO.md su GitHub 
 
 - Legge il comune prima del CAP di cinque cifre anche se il PDF separa le cifre, con o senza sigla della provincia. Se indicata, la provincia resta vincolante. Il riferimento bancario, anche con punteggiatura separata, non entra nella ricerca.
 - Verifica automatica con Marcianise, Napoli, separazioni diverse del CAP ed esclusione dei dati bancari e degli acquisti online. Nessuna riscrittura dell’archivio.
+
+## R13.16 — Ricerca di città nella descrizione dell’acquisto
+
+- Legge l’intero blocco esercente delle causali carta con Paese riconosciuto, anche quando contiene trattini interni. Se il formato non colloca la città alla fine, cerca un comune univoco fra le parole intere, inclusi i nomi composti. Conserva il filtro provincia, non tratta riferimenti bancari e nomi di strade come comuni, e non sceglie tra risultati ambigui.
+- I caselli come Caserta Sud sono associati al comune, non alla posizione esatta dell’uscita. Posizioni confermate e archivio non modificati.
