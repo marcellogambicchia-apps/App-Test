@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.11","it":["La finestra del movimento resta ferma su iPhone. Il modulo scorre solo in verticale."],"en":["The transaction editor stays in place. The form scrolls vertically only."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.12","it":["La mappa rileva la città dalla causale anche quando il movimento ha una posizione salvata incompleta e compatibile. Le posizioni già impostate restano intatte."],"en":["The map infers a city from the description even when the transaction has a compatible incomplete location. Existing locations remain unchanged."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));

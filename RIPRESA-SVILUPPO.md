@@ -85,3 +85,7 @@ Dire soltanto: «Riprendi Lanna App-Test dal file RIPRESA-SVILUPPO.md su GitHub 
 ## R13.11 — Scorrimento solo verticale nell’editor mobile
 - Il video di collaudo mostrava il modulo spostarsi lateralmente, mentre testata e azioni non si spostavano con il contenuto. Scorrimento orizzontale, gesto laterale e rimbalzo disattivati nel modulo; griglie limitate alla larghezza disponibile. Su schermi stretti la finestra mantiene altezza e posizione mentre si aprono i dettagli.
 - Collaudo mobile in Chromium a 320 px: campi entro il pannello anche con Coordinate e Cerca negozio aperti, scorrimento verticale, Maps e ritorno, salvataggio. Non è un collaudo su iPhone fisico.
+
+## R13.12 — Assegnazioni di luogo incomplete
+- Mappa, dettaglio, chat e report possono mostrare il centro del comune dedotto dalla causale anche quando è già salvata un'etichetta compatibile senza coordinate. Nessuna riscrittura dell'archivio: punti salvati e scelte contrastanti restano intatti. Non geolocalizza acquisti online né comuni non presenti nell'indice. L'asset GeoNames è identico a 1.1.4.
+- Regressione con i casi Brusciano, etichette compatibili e contrastanti, GPS e coordinate salvate, PayPal e comune assente.

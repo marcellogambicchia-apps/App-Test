@@ -174,11 +174,20 @@
     return {source:'city',name:home.name+', '+localCountryName(home.country),country:home.country,city:home.name,lat:home.lat,lng:home.lng,approximate:true,fromResidence:true};
   }
   function effectiveMapPlace(item){
-    if(item.locationMapTest!=null)return clean(item.locationMapTest);
+    const saved=clean(item.locationMapTest);
+    if(item.locationMapTest!=null&&saved?.source!=='label')return saved;
     const parsed=parseCardPlace(item.desc);
-    if(!parsed)return cityFromDescription(item.desc)?null:residenceFallback(item);
+    if(!parsed)return saved||(cityFromDescription(item.desc)?null:residenceFallback(item));
     const inferred=autoCityFromDescription(item.desc,parsed);
-    if(inferred)return {...inferred,city:inferred.name,name:inferred.name+', '+localCountryName(parsed.country)};
+    if(inferred){
+      const name=inferred.name+', '+localCountryName(parsed.country);
+      const comparable=saved?norm(saved.name):'';
+      const [cityPart,countryPart,...extra]=saved?saved.name.split(','):[];
+      const sameCountry=countryQuestionCode(comparable)===parsed.country;
+      const sameCity=norm(cityPart)===norm(inferred.name)&&!extra.length&&(!countryPart||countryQuestionCode(norm(countryPart))===parsed.country);
+      if(!saved||sameCountry||(saved.precision!=='country'&&sameCity))return {...inferred,city:inferred.name,name};
+    }
+    if(saved)return saved;
     // Keep an existing more specific manual suggestion instead of suppressing it.
     if(cityFromDescription(item.desc))return null;
     return {source:'label',precision:'country',country:parsed.country,name:localCountryName(parsed.country)};
@@ -571,7 +580,8 @@
   }
   async function movementPlace(item){
     if(!item||typeof item!=='object')return null;
-    if(item.locationMapTest!=null)return clean(item.locationMapTest);
+    const saved=clean(item.locationMapTest);
+    if(item.locationMapTest!=null&&saved?.source!=='label')return saved;
     await loadGeographicIndex();
     return effectiveMapPlace(item);
   }
