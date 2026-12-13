@@ -1,7 +1,8 @@
 import {readFileSync} from 'node:fs';
 export function testSecurityPrivacy(html){
  let n=0;const check=(x,m)=>{if(!x)throw Error(m);n++;};
- const source=html.match(/function validateWorkbookRanges129\(book,xlsx\)\{[\s\S]*?\n  \}\n  function loadXlsxLibrary/)[0].replace(/\n  function loadXlsxLibrary$/,'');
+ const match=html.match(/function validateWorkbookRanges129\(book,xlsx\)\{[\s\S]*?\n    return total;\n  \}/);if(!match)throw Error('Validatore Excel non trovato');
+ const source=match[0];
  const validate=new Function(source+';return validateWorkbookRanges129;')();
  function cell(s){const m=s.replace(/\$/g,'').match(/^([A-Z]+)(\d+)$/i);return {r:+m[2]-1,c:[...m[1].toUpperCase()].reduce((a,c)=>a*26+c.charCodeAt(0)-64,0)-1};}
  const xlsx={utils:{decode_range:s=>{const [a,b=a]=s.split(':');return {s:cell(a),e:cell(b)};}}};
