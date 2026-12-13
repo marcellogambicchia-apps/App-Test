@@ -27,3 +27,7 @@ Il testo delle licenze era duplicato nel documento HTML e in `licenze/TERZE-PART
 
 ### R4 — P.I.A. e andamenti
 Aggregazione ultimo valore senza ordinamento dell'intero archivio; media ponderata in un passaggio; confronto mensile con indice per mese invece di scansioni ripetute. Conservati conflitti, dati mancanti, ordine dei valori e vocabolario. 170 confronti sintetici con R3, 74 script analizzati con V8. Test: `node manutenzione/test-consolidamento-pia.mjs`. Limite rilevato: `smartTrend` non inoltra il filtro banca al modello degli andamenti salvati, a differenza dei grafici ordinari; serve revisione separata delle regole di attribuzione per movimenti e documenti. Non dichiarare completato il collaudo multibanca, Safari o P.I.A. end-to-end.
+
+
+### R5 — multibanca
+Per grafici finanziari e andamenti di movimenti, conservare l’identificativo del conto anche con zero dati; nessuna sostituzione automatica del conto eliminato. Anteprime P.I.A. senza conto esplicito mantengono il totale in presenza di più banche; gli andamenti finanziari espongono la capsula di selezione e la Dashboard eredita il conto. I dati documentali (cedolini, consumi, TFR) restano separati e non sono attribuiti a banche senza collegamento. Il widget dei grafici eredita il conto. Test: `node manutenzione/test-consolidamento-multibanca.mjs`. Collaudo Safari, flussi testuali avanzati e widget formula ancora necessari. Nessuna modifica alle chiavi di archivio o alla versione stabile.

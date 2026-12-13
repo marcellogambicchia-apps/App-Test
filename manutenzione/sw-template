@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R4: ottimizzazione aggregazioni e confronti mensili degli andamenti P.I.A., senza modifiche al vocabolario.","Candidata tecnica: collaudo generale, Safari e filtri banca degli andamenti ancora da verificare."],"en":["R4: optimized P.I.A. trend aggregation and monthly comparisons without vocabulary changes.","Technical candidate: full regression, Safari and trend bank filters still require verification."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R5: filtri banca coerenti per grafici e andamenti finanziari; salvataggio del conto e gestione dei conti senza movimenti.","Collaudo generale e Safari ancora necessari; versione stabile invariata."],"en":["R5: consistent bank filters for financial charts and trends, saved account selection and empty account handling.","Full regression and Safari testing still required; stable release unchanged."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
