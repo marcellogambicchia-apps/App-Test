@@ -1,4 +1,4 @@
-// LANNA_RELEASE_NOTES {"version":"1.3.0T","it":["R12: acquisizione con fasi di salvataggio visibili e protezione dalla riconferma.","Ridotto un ridisegno ridondante; limite localStorage e prestazioni reali ancora da verificare."],"en":["R12: visible save phases and duplicate-confirmation protection.","Removed redundant redraw; storage quota and real performance still need testing."]}
+// LANNA_RELEASE_NOTES {"version":"1.3.0T R13.5","it":["R13.5: allineamento versione, note di rilascio e generazione riproducibile della cache.","Collegamento alla CI per audit e controlli automatici. Collaudo IndexedDB ancora aperto."],"en":["R13.5: aligned version, release notes and reproducible cache generation.","CI audit and automated checks. IndexedDB browser validation still pending."]}
 const ROOT=new URL('./',self.registration.scope),PREFIX='lanna-web:'+encodeURIComponent(ROOT.pathname)+':',CACHE=PREFIX+VERSION;
 const absolute=p=>new URL(p,ROOT);
 const list=new Map(Object.keys(HASH).map(p=>[absolute(p).pathname,p]));
